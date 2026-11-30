@@ -1508,6 +1508,534 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
   }
 }
 
+class $ExpenseItemsTable extends ExpenseItems
+    with TableInfo<$ExpenseItemsTable, ExpenseItem> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ExpenseItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _expenseIdMeta = const VerificationMeta(
+    'expenseId',
+  );
+  @override
+  late final GeneratedColumn<int> expenseId = GeneratedColumn<int>(
+    'expense_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES expenses (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 200,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _quantityMilliMeta = const VerificationMeta(
+    'quantityMilli',
+  );
+  @override
+  late final GeneratedColumn<int> quantityMilli = GeneratedColumn<int>(
+    'quantity_milli',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1000),
+  );
+  static const VerificationMeta _unitAmountCentsMeta = const VerificationMeta(
+    'unitAmountCents',
+  );
+  @override
+  late final GeneratedColumn<int> unitAmountCents = GeneratedColumn<int>(
+    'unit_amount_cents',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _discountCentsMeta = const VerificationMeta(
+    'discountCents',
+  );
+  @override
+  late final GeneratedColumn<int> discountCents = GeneratedColumn<int>(
+    'discount_cents',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _taxCentsMeta = const VerificationMeta(
+    'taxCents',
+  );
+  @override
+  late final GeneratedColumn<int> taxCents = GeneratedColumn<int>(
+    'tax_cents',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _totalCentsMeta = const VerificationMeta(
+    'totalCents',
+  );
+  @override
+  late final GeneratedColumn<int> totalCents = GeneratedColumn<int>(
+    'total_cents',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    expenseId,
+    description,
+    quantityMilli,
+    unitAmountCents,
+    discountCents,
+    taxCents,
+    totalCents,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'expense_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ExpenseItem> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('expense_id')) {
+      context.handle(
+        _expenseIdMeta,
+        expenseId.isAcceptableOrUnknown(data['expense_id']!, _expenseIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_expenseIdMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_descriptionMeta);
+    }
+    if (data.containsKey('quantity_milli')) {
+      context.handle(
+        _quantityMilliMeta,
+        quantityMilli.isAcceptableOrUnknown(
+          data['quantity_milli']!,
+          _quantityMilliMeta,
+        ),
+      );
+    }
+    if (data.containsKey('unit_amount_cents')) {
+      context.handle(
+        _unitAmountCentsMeta,
+        unitAmountCents.isAcceptableOrUnknown(
+          data['unit_amount_cents']!,
+          _unitAmountCentsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('discount_cents')) {
+      context.handle(
+        _discountCentsMeta,
+        discountCents.isAcceptableOrUnknown(
+          data['discount_cents']!,
+          _discountCentsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('tax_cents')) {
+      context.handle(
+        _taxCentsMeta,
+        taxCents.isAcceptableOrUnknown(data['tax_cents']!, _taxCentsMeta),
+      );
+    }
+    if (data.containsKey('total_cents')) {
+      context.handle(
+        _totalCentsMeta,
+        totalCents.isAcceptableOrUnknown(data['total_cents']!, _totalCentsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_totalCentsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ExpenseItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ExpenseItem(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      expenseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}expense_id'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      quantityMilli: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}quantity_milli'],
+      )!,
+      unitAmountCents: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}unit_amount_cents'],
+      ),
+      discountCents: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}discount_cents'],
+      )!,
+      taxCents: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}tax_cents'],
+      )!,
+      totalCents: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total_cents'],
+      )!,
+    );
+  }
+
+  @override
+  $ExpenseItemsTable createAlias(String alias) {
+    return $ExpenseItemsTable(attachedDatabase, alias);
+  }
+}
+
+class ExpenseItem extends DataClass implements Insertable<ExpenseItem> {
+  final int id;
+  final int expenseId;
+  final String description;
+  final int quantityMilli;
+  final int? unitAmountCents;
+  final int discountCents;
+  final int taxCents;
+  final int totalCents;
+  const ExpenseItem({
+    required this.id,
+    required this.expenseId,
+    required this.description,
+    required this.quantityMilli,
+    this.unitAmountCents,
+    required this.discountCents,
+    required this.taxCents,
+    required this.totalCents,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['expense_id'] = Variable<int>(expenseId);
+    map['description'] = Variable<String>(description);
+    map['quantity_milli'] = Variable<int>(quantityMilli);
+    if (!nullToAbsent || unitAmountCents != null) {
+      map['unit_amount_cents'] = Variable<int>(unitAmountCents);
+    }
+    map['discount_cents'] = Variable<int>(discountCents);
+    map['tax_cents'] = Variable<int>(taxCents);
+    map['total_cents'] = Variable<int>(totalCents);
+    return map;
+  }
+
+  ExpenseItemsCompanion toCompanion(bool nullToAbsent) {
+    return ExpenseItemsCompanion(
+      id: Value(id),
+      expenseId: Value(expenseId),
+      description: Value(description),
+      quantityMilli: Value(quantityMilli),
+      unitAmountCents: unitAmountCents == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unitAmountCents),
+      discountCents: Value(discountCents),
+      taxCents: Value(taxCents),
+      totalCents: Value(totalCents),
+    );
+  }
+
+  factory ExpenseItem.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ExpenseItem(
+      id: serializer.fromJson<int>(json['id']),
+      expenseId: serializer.fromJson<int>(json['expenseId']),
+      description: serializer.fromJson<String>(json['description']),
+      quantityMilli: serializer.fromJson<int>(json['quantityMilli']),
+      unitAmountCents: serializer.fromJson<int?>(json['unitAmountCents']),
+      discountCents: serializer.fromJson<int>(json['discountCents']),
+      taxCents: serializer.fromJson<int>(json['taxCents']),
+      totalCents: serializer.fromJson<int>(json['totalCents']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'expenseId': serializer.toJson<int>(expenseId),
+      'description': serializer.toJson<String>(description),
+      'quantityMilli': serializer.toJson<int>(quantityMilli),
+      'unitAmountCents': serializer.toJson<int?>(unitAmountCents),
+      'discountCents': serializer.toJson<int>(discountCents),
+      'taxCents': serializer.toJson<int>(taxCents),
+      'totalCents': serializer.toJson<int>(totalCents),
+    };
+  }
+
+  ExpenseItem copyWith({
+    int? id,
+    int? expenseId,
+    String? description,
+    int? quantityMilli,
+    Value<int?> unitAmountCents = const Value.absent(),
+    int? discountCents,
+    int? taxCents,
+    int? totalCents,
+  }) => ExpenseItem(
+    id: id ?? this.id,
+    expenseId: expenseId ?? this.expenseId,
+    description: description ?? this.description,
+    quantityMilli: quantityMilli ?? this.quantityMilli,
+    unitAmountCents: unitAmountCents.present
+        ? unitAmountCents.value
+        : this.unitAmountCents,
+    discountCents: discountCents ?? this.discountCents,
+    taxCents: taxCents ?? this.taxCents,
+    totalCents: totalCents ?? this.totalCents,
+  );
+  ExpenseItem copyWithCompanion(ExpenseItemsCompanion data) {
+    return ExpenseItem(
+      id: data.id.present ? data.id.value : this.id,
+      expenseId: data.expenseId.present ? data.expenseId.value : this.expenseId,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      quantityMilli: data.quantityMilli.present
+          ? data.quantityMilli.value
+          : this.quantityMilli,
+      unitAmountCents: data.unitAmountCents.present
+          ? data.unitAmountCents.value
+          : this.unitAmountCents,
+      discountCents: data.discountCents.present
+          ? data.discountCents.value
+          : this.discountCents,
+      taxCents: data.taxCents.present ? data.taxCents.value : this.taxCents,
+      totalCents: data.totalCents.present
+          ? data.totalCents.value
+          : this.totalCents,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExpenseItem(')
+          ..write('id: $id, ')
+          ..write('expenseId: $expenseId, ')
+          ..write('description: $description, ')
+          ..write('quantityMilli: $quantityMilli, ')
+          ..write('unitAmountCents: $unitAmountCents, ')
+          ..write('discountCents: $discountCents, ')
+          ..write('taxCents: $taxCents, ')
+          ..write('totalCents: $totalCents')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    expenseId,
+    description,
+    quantityMilli,
+    unitAmountCents,
+    discountCents,
+    taxCents,
+    totalCents,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ExpenseItem &&
+          other.id == this.id &&
+          other.expenseId == this.expenseId &&
+          other.description == this.description &&
+          other.quantityMilli == this.quantityMilli &&
+          other.unitAmountCents == this.unitAmountCents &&
+          other.discountCents == this.discountCents &&
+          other.taxCents == this.taxCents &&
+          other.totalCents == this.totalCents);
+}
+
+class ExpenseItemsCompanion extends UpdateCompanion<ExpenseItem> {
+  final Value<int> id;
+  final Value<int> expenseId;
+  final Value<String> description;
+  final Value<int> quantityMilli;
+  final Value<int?> unitAmountCents;
+  final Value<int> discountCents;
+  final Value<int> taxCents;
+  final Value<int> totalCents;
+  const ExpenseItemsCompanion({
+    this.id = const Value.absent(),
+    this.expenseId = const Value.absent(),
+    this.description = const Value.absent(),
+    this.quantityMilli = const Value.absent(),
+    this.unitAmountCents = const Value.absent(),
+    this.discountCents = const Value.absent(),
+    this.taxCents = const Value.absent(),
+    this.totalCents = const Value.absent(),
+  });
+  ExpenseItemsCompanion.insert({
+    this.id = const Value.absent(),
+    required int expenseId,
+    required String description,
+    this.quantityMilli = const Value.absent(),
+    this.unitAmountCents = const Value.absent(),
+    this.discountCents = const Value.absent(),
+    this.taxCents = const Value.absent(),
+    required int totalCents,
+  }) : expenseId = Value(expenseId),
+       description = Value(description),
+       totalCents = Value(totalCents);
+  static Insertable<ExpenseItem> custom({
+    Expression<int>? id,
+    Expression<int>? expenseId,
+    Expression<String>? description,
+    Expression<int>? quantityMilli,
+    Expression<int>? unitAmountCents,
+    Expression<int>? discountCents,
+    Expression<int>? taxCents,
+    Expression<int>? totalCents,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (expenseId != null) 'expense_id': expenseId,
+      if (description != null) 'description': description,
+      if (quantityMilli != null) 'quantity_milli': quantityMilli,
+      if (unitAmountCents != null) 'unit_amount_cents': unitAmountCents,
+      if (discountCents != null) 'discount_cents': discountCents,
+      if (taxCents != null) 'tax_cents': taxCents,
+      if (totalCents != null) 'total_cents': totalCents,
+    });
+  }
+
+  ExpenseItemsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? expenseId,
+    Value<String>? description,
+    Value<int>? quantityMilli,
+    Value<int?>? unitAmountCents,
+    Value<int>? discountCents,
+    Value<int>? taxCents,
+    Value<int>? totalCents,
+  }) {
+    return ExpenseItemsCompanion(
+      id: id ?? this.id,
+      expenseId: expenseId ?? this.expenseId,
+      description: description ?? this.description,
+      quantityMilli: quantityMilli ?? this.quantityMilli,
+      unitAmountCents: unitAmountCents ?? this.unitAmountCents,
+      discountCents: discountCents ?? this.discountCents,
+      taxCents: taxCents ?? this.taxCents,
+      totalCents: totalCents ?? this.totalCents,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (expenseId.present) {
+      map['expense_id'] = Variable<int>(expenseId.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (quantityMilli.present) {
+      map['quantity_milli'] = Variable<int>(quantityMilli.value);
+    }
+    if (unitAmountCents.present) {
+      map['unit_amount_cents'] = Variable<int>(unitAmountCents.value);
+    }
+    if (discountCents.present) {
+      map['discount_cents'] = Variable<int>(discountCents.value);
+    }
+    if (taxCents.present) {
+      map['tax_cents'] = Variable<int>(taxCents.value);
+    }
+    if (totalCents.present) {
+      map['total_cents'] = Variable<int>(totalCents.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExpenseItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('expenseId: $expenseId, ')
+          ..write('description: $description, ')
+          ..write('quantityMilli: $quantityMilli, ')
+          ..write('unitAmountCents: $unitAmountCents, ')
+          ..write('discountCents: $discountCents, ')
+          ..write('taxCents: $taxCents, ')
+          ..write('totalCents: $totalCents')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ExpenseAttachmentsTable extends ExpenseAttachments
     with TableInfo<$ExpenseAttachmentsTable, ExpenseAttachment> {
   @override
@@ -2590,6 +3118,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ExpenseCategoriesTable expenseCategories =
       $ExpenseCategoriesTable(this);
   late final $ExpensesTable expenses = $ExpensesTable(this);
+  late final $ExpenseItemsTable expenseItems = $ExpenseItemsTable(this);
   late final $ExpenseAttachmentsTable expenseAttachments =
       $ExpenseAttachmentsTable(this);
   late final $IncomesTable incomes = $IncomesTable(this);
@@ -2601,11 +3130,19 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     profiles,
     expenseCategories,
     expenses,
+    expenseItems,
     expenseAttachments,
     incomes,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'expenses',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('expense_items', kind: UpdateKind.delete)],
+    ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'expenses',
@@ -3626,6 +4163,24 @@ final class $$ExpensesTableReferences
     );
   }
 
+  static MultiTypedResultKey<$ExpenseItemsTable, List<ExpenseItem>>
+  _expenseItemsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.expenseItems,
+    aliasName: 'expenses__id__expense_items__expense_id',
+  );
+
+  $$ExpenseItemsTableProcessedTableManager get expenseItemsRefs {
+    final manager = $$ExpenseItemsTableTableManager(
+      $_db,
+      $_db.expenseItems,
+    ).filter((f) => f.expenseId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_expenseItemsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$ExpenseAttachmentsTable, List<ExpenseAttachment>>
   _expenseAttachmentsRefsTable(_$AppDatabase db) =>
       MultiTypedResultKey.fromTable(
@@ -3751,6 +4306,31 @@ class $$ExpensesTableFilterComposer
           ),
     );
     return composer;
+  }
+
+  Expression<bool> expenseItemsRefs(
+    Expression<bool> Function($$ExpenseItemsTableFilterComposer f) f,
+  ) {
+    final $$ExpenseItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.expenseItems,
+      getReferencedColumn: (t) => t.expenseId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExpenseItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.expenseItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 
   Expression<bool> expenseAttachmentsRefs(
@@ -3977,6 +4557,31 @@ class $$ExpensesTableAnnotationComposer
     return composer;
   }
 
+  Expression<T> expenseItemsRefs<T extends Object>(
+    Expression<T> Function($$ExpenseItemsTableAnnotationComposer a) f,
+  ) {
+    final $$ExpenseItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.expenseItems,
+      getReferencedColumn: (t) => t.expenseId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExpenseItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.expenseItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> expenseAttachmentsRefs<T extends Object>(
     Expression<T> Function($$ExpenseAttachmentsTableAnnotationComposer a) f,
   ) {
@@ -4020,6 +4625,7 @@ class $$ExpensesTableTableManager
           PrefetchHooks Function({
             bool profileId,
             bool categoryId,
+            bool expenseItemsRefs,
             bool expenseAttachmentsRefs,
           })
         > {
@@ -4102,11 +4708,13 @@ class $$ExpensesTableTableManager
               ({
                 profileId = false,
                 categoryId = false,
+                expenseItemsRefs = false,
                 expenseAttachmentsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
+                    if (expenseItemsRefs) db.expenseItems,
                     if (expenseAttachmentsRefs) db.expenseAttachments,
                   ],
                   addJoins:
@@ -4152,6 +4760,26 @@ class $$ExpensesTableTableManager
                       },
                   getPrefetchedDataCallback: (items) async {
                     return [
+                      if (expenseItemsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Expense,
+                          $ExpensesTable,
+                          ExpenseItem,
+                          $ExpenseItemsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ExpensesTableReferences
+                              ._expenseItemsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ExpensesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).expenseItemsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'expense_id',
+                          typedResults: items,
+                        ),
                       if (expenseAttachmentsRefs)
                         await $_getPrefetchedDataByColumns<
                           Expense,
@@ -4195,8 +4823,385 @@ typedef $$ExpensesTableProcessedTableManager =
       PrefetchHooks Function({
         bool profileId,
         bool categoryId,
+        bool expenseItemsRefs,
         bool expenseAttachmentsRefs,
       })
+    >;
+typedef $$ExpenseItemsTableCreateCompanionBuilder =
+    ExpenseItemsCompanion Function({
+      Value<int> id,
+      required int expenseId,
+      required String description,
+      Value<int> quantityMilli,
+      Value<int?> unitAmountCents,
+      Value<int> discountCents,
+      Value<int> taxCents,
+      required int totalCents,
+    });
+typedef $$ExpenseItemsTableUpdateCompanionBuilder =
+    ExpenseItemsCompanion Function({
+      Value<int> id,
+      Value<int> expenseId,
+      Value<String> description,
+      Value<int> quantityMilli,
+      Value<int?> unitAmountCents,
+      Value<int> discountCents,
+      Value<int> taxCents,
+      Value<int> totalCents,
+    });
+
+final class $$ExpenseItemsTableReferences
+    extends BaseReferences<_$AppDatabase, $ExpenseItemsTable, ExpenseItem> {
+  $$ExpenseItemsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $ExpensesTable _expenseIdTable(_$AppDatabase db) =>
+      db.expenses.createAlias('expense_items__expense_id__expenses__id');
+
+  $$ExpensesTableProcessedTableManager get expenseId {
+    final $_column = $_itemColumn<int>('expense_id')!;
+
+    final manager = $$ExpensesTableTableManager(
+      $_db,
+      $_db.expenses,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_expenseIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ExpenseItemsTableFilterComposer
+    extends Composer<_$AppDatabase, $ExpenseItemsTable> {
+  $$ExpenseItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get quantityMilli => $composableBuilder(
+    column: $table.quantityMilli,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get unitAmountCents => $composableBuilder(
+    column: $table.unitAmountCents,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get discountCents => $composableBuilder(
+    column: $table.discountCents,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get taxCents => $composableBuilder(
+    column: $table.taxCents,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get totalCents => $composableBuilder(
+    column: $table.totalCents,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ExpensesTableFilterComposer get expenseId {
+    final $$ExpensesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.expenseId,
+      referencedTable: $db.expenses,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExpensesTableFilterComposer(
+            $db: $db,
+            $table: $db.expenses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ExpenseItemsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ExpenseItemsTable> {
+  $$ExpenseItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get quantityMilli => $composableBuilder(
+    column: $table.quantityMilli,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get unitAmountCents => $composableBuilder(
+    column: $table.unitAmountCents,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get discountCents => $composableBuilder(
+    column: $table.discountCents,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get taxCents => $composableBuilder(
+    column: $table.taxCents,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get totalCents => $composableBuilder(
+    column: $table.totalCents,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ExpensesTableOrderingComposer get expenseId {
+    final $$ExpensesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.expenseId,
+      referencedTable: $db.expenses,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExpensesTableOrderingComposer(
+            $db: $db,
+            $table: $db.expenses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ExpenseItemsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ExpenseItemsTable> {
+  $$ExpenseItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get quantityMilli => $composableBuilder(
+    column: $table.quantityMilli,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get unitAmountCents => $composableBuilder(
+    column: $table.unitAmountCents,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get discountCents => $composableBuilder(
+    column: $table.discountCents,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get taxCents =>
+      $composableBuilder(column: $table.taxCents, builder: (column) => column);
+
+  GeneratedColumn<int> get totalCents => $composableBuilder(
+    column: $table.totalCents,
+    builder: (column) => column,
+  );
+
+  $$ExpensesTableAnnotationComposer get expenseId {
+    final $$ExpensesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.expenseId,
+      referencedTable: $db.expenses,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ExpensesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.expenses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ExpenseItemsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ExpenseItemsTable,
+          ExpenseItem,
+          $$ExpenseItemsTableFilterComposer,
+          $$ExpenseItemsTableOrderingComposer,
+          $$ExpenseItemsTableAnnotationComposer,
+          $$ExpenseItemsTableCreateCompanionBuilder,
+          $$ExpenseItemsTableUpdateCompanionBuilder,
+          (ExpenseItem, $$ExpenseItemsTableReferences),
+          ExpenseItem,
+          PrefetchHooks Function({bool expenseId})
+        > {
+  $$ExpenseItemsTableTableManager(_$AppDatabase db, $ExpenseItemsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ExpenseItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ExpenseItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ExpenseItemsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> expenseId = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<int> quantityMilli = const Value.absent(),
+                Value<int?> unitAmountCents = const Value.absent(),
+                Value<int> discountCents = const Value.absent(),
+                Value<int> taxCents = const Value.absent(),
+                Value<int> totalCents = const Value.absent(),
+              }) => ExpenseItemsCompanion(
+                id: id,
+                expenseId: expenseId,
+                description: description,
+                quantityMilli: quantityMilli,
+                unitAmountCents: unitAmountCents,
+                discountCents: discountCents,
+                taxCents: taxCents,
+                totalCents: totalCents,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int expenseId,
+                required String description,
+                Value<int> quantityMilli = const Value.absent(),
+                Value<int?> unitAmountCents = const Value.absent(),
+                Value<int> discountCents = const Value.absent(),
+                Value<int> taxCents = const Value.absent(),
+                required int totalCents,
+              }) => ExpenseItemsCompanion.insert(
+                id: id,
+                expenseId: expenseId,
+                description: description,
+                quantityMilli: quantityMilli,
+                unitAmountCents: unitAmountCents,
+                discountCents: discountCents,
+                taxCents: taxCents,
+                totalCents: totalCents,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ExpenseItemsTable, ExpenseItem>(table),
+                  $$ExpenseItemsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({expenseId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (expenseId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.expenseId,
+                        referencedTable: $$ExpenseItemsTableReferences
+                            ._expenseIdTable(db),
+                        referencedColumn: $$ExpenseItemsTableReferences
+                            ._expenseIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ExpenseItemsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ExpenseItemsTable,
+      ExpenseItem,
+      $$ExpenseItemsTableFilterComposer,
+      $$ExpenseItemsTableOrderingComposer,
+      $$ExpenseItemsTableAnnotationComposer,
+      $$ExpenseItemsTableCreateCompanionBuilder,
+      $$ExpenseItemsTableUpdateCompanionBuilder,
+      (ExpenseItem, $$ExpenseItemsTableReferences),
+      ExpenseItem,
+      PrefetchHooks Function({bool expenseId})
     >;
 typedef $$ExpenseAttachmentsTableCreateCompanionBuilder =
     ExpenseAttachmentsCompanion Function({
@@ -4981,6 +5986,8 @@ class $AppDatabaseManager {
       $$ExpenseCategoriesTableTableManager(_db, _db.expenseCategories);
   $$ExpensesTableTableManager get expenses =>
       $$ExpensesTableTableManager(_db, _db.expenses);
+  $$ExpenseItemsTableTableManager get expenseItems =>
+      $$ExpenseItemsTableTableManager(_db, _db.expenseItems);
   $$ExpenseAttachmentsTableTableManager get expenseAttachments =>
       $$ExpenseAttachmentsTableTableManager(_db, _db.expenseAttachments);
   $$IncomesTableTableManager get incomes =>

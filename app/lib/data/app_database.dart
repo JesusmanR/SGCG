@@ -51,6 +51,37 @@ class Expenses extends Table {
   List<Set<Column<Object>>> get uniqueKeys => [];
 }
 
+@DataClassName('ExpenseItem')
+class ExpenseItems extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get expenseId =>
+      integer().references(Expenses, #id, onDelete: KeyAction.cascade)();
+  TextColumn get description => text().withLength(min: 1, max: 200)();
+  IntColumn get quantityMilli => integer().withDefault(const Constant(1000))();
+  IntColumn get unitAmountCents => integer().nullable()();
+  IntColumn get discountCents => integer().withDefault(const Constant(0))();
+  IntColumn get taxCents => integer().withDefault(const Constant(0))();
+  IntColumn get totalCents => integer()();
+}
+
+class ExpenseItemDraft {
+  const ExpenseItemDraft({
+    required this.description,
+    required this.totalCents,
+    this.quantityMilli = 1000,
+    this.unitAmountCents,
+    this.discountCents = 0,
+    this.taxCents = 0,
+  });
+
+  final String description;
+  final int quantityMilli;
+  final int? unitAmountCents;
+  final int discountCents;
+  final int taxCents;
+  final int totalCents;
+}
+
 class ExpenseAttachments extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get expenseId =>
@@ -77,13 +108,20 @@ class Incomes extends Table {
 }
 
 @DriftDatabase(
-  tables: [Profiles, ExpenseCategories, Expenses, ExpenseAttachments, Incomes],
+  tables: [
+    Profiles,
+    ExpenseCategories,
+    Expenses,
+    ExpenseItems,
+    ExpenseAttachments,
+    Incomes,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'control_gastos'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -91,6 +129,7 @@ class AppDatabase extends _$AppDatabase {
     onUpgrade: (m, from, to) async {
       if (from < 2) await m.createTable(expenseAttachments);
       if (from < 3) await m.createTable(incomes);
+      if (from < 4) await m.createTable(expenseItems);
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -269,6 +308,44 @@ class AppDatabase extends _$AppDatabase {
     await (delete(expenses)..where((e) => e.id.equals(id))).go();
   }
 
+  Future<List<ExpenseItem>> expenseItemsFor(int expenseId) {
+    return (select(expenseItems)
+          ..where((item) => item.expenseId.equals(expenseId))
+          ..orderBy([(item) => OrderingTerm.asc(item.id)]))
+        .get();
+  }
+
+  Future<void> replaceExpenseItems(
+    int expenseId,
+    List<ExpenseItemDraft> items,
+  ) async {
+    await transaction(() async {
+      await (delete(expenseItems)
+            ..where((item) => item.expenseId.equals(expenseId)))
+          .go();
+      if (items.isEmpty) return;
+      await batch((batch) {
+        batch.insertAll(
+          expenseItems,
+          items
+              .where((item) => item.description.trim().isNotEmpty)
+              .map(
+                (item) => ExpenseItemsCompanion.insert(
+                  expenseId: expenseId,
+                  description: item.description.trim(),
+                  quantityMilli: Value(item.quantityMilli),
+                  unitAmountCents: Value(item.unitAmountCents),
+                  discountCents: Value(item.discountCents),
+                  taxCents: Value(item.taxCents),
+                  totalCents: item.totalCents,
+                ),
+              )
+              .toList(),
+        );
+      });
+    });
+  }
+
   Future<List<ExpenseAttachment>> attachmentsForExpense(int expenseId) {
     return (select(
       expenseAttachments,
@@ -379,6 +456,7 @@ class AppDatabase extends _$AppDatabase {
       select(profiles).get(),
       select(expenseCategories).get(),
       select(expenses).get(),
+      select(expenseItems).get(),
       select(incomes).get(),
       select(expenseAttachments).get(),
     ]);
@@ -392,10 +470,13 @@ class AppDatabase extends _$AppDatabase {
       'expenses': (values[2] as List<Expense>)
           .map((row) => row.toJson())
           .toList(),
-      'incomes': (values[3] as List<IncomeRecord>)
+      'expenseItems': (values[3] as List<ExpenseItem>)
           .map((row) => row.toJson())
           .toList(),
-      'attachments': (values[4] as List<ExpenseAttachment>)
+      'incomes': (values[4] as List<IncomeRecord>)
+          .map((row) => row.toJson())
+          .toList(),
+      'attachments': (values[5] as List<ExpenseAttachment>)
           .map((row) => row.toJson())
           .toList(),
     };
@@ -413,6 +494,9 @@ class AppDatabase extends _$AppDatabase {
         .map(ExpenseCategory.fromJson)
         .toList();
     final restoredExpenses = rows('expenses').map(Expense.fromJson).toList();
+    final restoredItems = (tables['expenseItems'] as List? ?? const [])
+        .map((row) => ExpenseItem.fromJson(Map<String, dynamic>.from(row as Map)))
+        .toList();
     final restoredIncomes = rows('incomes').map(IncomeRecord.fromJson).toList();
     final restoredAttachments = rows('attachments')
         .map(ExpenseAttachment.fromJson)
@@ -423,6 +507,7 @@ class AppDatabase extends _$AppDatabase {
 
     await transaction(() async {
       await delete(expenseAttachments).go();
+      await delete(expenseItems).go();
       await delete(expenses).go();
       await delete(incomes).go();
       await delete(expenseCategories).go();
@@ -431,6 +516,7 @@ class AppDatabase extends _$AppDatabase {
         batch.insertAll(profiles, restoredProfiles);
         batch.insertAll(expenseCategories, restoredCategories);
         batch.insertAll(expenses, restoredExpenses);
+        batch.insertAll(expenseItems, restoredItems);
         batch.insertAll(incomes, restoredIncomes);
         batch.insertAll(expenseAttachments, restoredAttachments);
       });

@@ -1,7 +1,7 @@
 # Especificación funcional — Control de gastos
 
 **Versión:** 0.3
-**Estado:** alcance ampliado para revisión; implementación en desarrollo
+**Estado:** alcance ampliado; importación OCR y Android en implementación
 **Fecha:** 5 de noviembre de 2026
 
 ## 1. Propósito
@@ -32,7 +32,7 @@ El diseño debe permitir incorporar posteriormente aplicaciones para Android e i
 - Creación, edición, consulta y eliminación de ingresos.
 - Categorías y métodos de pago personalizables.
 - Adjuntos asociados a gastos: JPG/JPEG, PNG y PDF; otros documentos podrán añadirse sin OCR en la primera versión.
-- Lectura asistida de recibos mediante un servicio en línea, con revisión antes de guardar.
+- Lectura local asistida de recibos, con revisión antes de guardar.
 - Panel de resumen, gráficos, filtros e informes.
 - Exportación a PDF, CSV y XLSX.
 - Copias de seguridad y restauración.
@@ -40,7 +40,7 @@ El diseño debe permitir incorporar posteriormente aplicaciones para Android e i
 
 ### Fuera del alcance inicial
 
-- Aplicaciones Android/iOS y sitio web.
+- Aplicación iOS y sitio web.
 - Sincronización entre dispositivos o almacenamiento en la nube de la aplicación.
 - Presupuestos, cuentas bancarias y conversión de monedas.
 - Integración con bancos, tarjetas o sistemas contables.
@@ -110,8 +110,8 @@ Para reflejar dinero que ya existía antes de empezar a usar la aplicación, se 
 ### 7.2 Registrar un gasto desde un documento
 
 1. El usuario puede elegir una imagen o PDF, tomar una foto desde la app o compartir un comprobante hacia la app desde otra aplicación.
-2. El OCR se ejecuta en el dispositivo. Se admiten JPG/JPEG, PNG y PDF; la importación también acepta ZIP con archivos compatibles.
-3. El reconocimiento propone los datos generales del comprobante y sus partidas: comercio, NIT, número y fecha de factura, subtotal, impuestos, descuentos, total, descripción de artículos, cantidades, valores unitarios y valores por línea, cuando estén presentes y sean legibles.
+2. El OCR local se ejecuta en Android; Windows procesa imágenes con el motor local incluido. Se admiten JPG/JPEG, PNG y PDF; la importación Android también acepta ZIP con archivos compatibles.
+3. El reconocimiento propone comercio, fecha, total y partidas legibles. El análisis de renglones intenta obtener descripción, cantidad y valores unitarios/de línea; los datos dudosos requieren revisión.
 4. La app crea un borrador de un gasto por comprobante. Las partidas se guardan como detalle de ese gasto y nunca se convierten en gastos independientes.
 5. La revisión muestra los campos reconocidos y deja al usuario completar solo los datos ausentes o corregir los dudosos. Se confirma antes de guardar.
 6. Categoría y método de pago se pueden sugerir a partir de hábitos locales, pero siempre se pueden cambiar. Si no hay sugerencia fiable, se solicita ese dato.
@@ -119,13 +119,13 @@ Para reflejar dinero que ya existía antes de empezar a usar la aplicación, se 
 
 El total del comprobante se registra una sola vez en el gasto; las partidas no se vuelven a sumar a los totales del informe. La suma de las partidas se usa como comprobación auxiliar, porque impuestos, descuentos, propinas y redondeos pueden explicar diferencias frente al total.
 
-El OCR y la extracción semántica son etapas distintas: un motor obtiene texto y un parser local identifica campos y partidas. La app nunca presenta un resultado como dato contable validado. El OCR se limita a archivos de hasta 15 MB y PDF de hasta 10 páginas. DOCX puede adjuntarse, pero no se procesa con OCR inicialmente.
+El OCR y la extracción semántica son etapas distintas: un motor obtiene texto y un parser local identifica campos y partidas. La primera versión prioriza comercio, fecha, total y detalle legible; no garantiza identificar NIT, número de factura, impuestos o descuentos en todos los formatos. La app nunca presenta un resultado como dato contable validado. El OCR se limita a archivos de hasta 15 MB y PDF de hasta 10 páginas. DOCX puede adjuntarse, pero no se procesa con OCR inicialmente.
 
 ### 7.2.1 Importar archivos ZIP
 
 - Android permite compartir un archivo desde WhatsApp u otra app y elegir Control de gastos en el selector de destinos. La app debe admitir compartir un solo archivo y varios archivos, incluidos los tipos ZIP que WhatsApp utilice.
 - La selección explícita en el menú de compartir es necesaria; la app no lee ni intercepta conversaciones o descargas de WhatsApp en segundo plano.
-- Al recibir un ZIP, la app copia el archivo a su espacio privado, inspecciona su contenido y muestra una vista previa antes de procesarlo.
+- Al recibir un ZIP, la app copia el archivo a un área temporal privada y extrae documentos permitidos. Cada comprobante abre un borrador independiente para su revisión antes de procesarlo.
 - Se extraen solo imágenes y PDF compatibles. Se rechazan archivos dañados, protegidos con contraseña, anidados o que excedan los límites de importación.
 - Se recomienda limitar cada ZIP a 25 MB comprimidos, 10 comprobantes y 50 MB descomprimidos en total. Cada comprobante mantiene el límite de 15 MB y 10 páginas.
 - Un comprobante con varias líneas produce un borrador de gasto con varias partidas. Si un ZIP contiene varias facturas, se presenta una cola de borradores, uno por factura, para revisar y confirmar por separado.

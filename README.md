@@ -4,7 +4,7 @@ Aplicación local para registrar y revisar gastos. La documentación de producto
 
 ## Estado actual
 
-La versión en desarrollo incluye perfiles locales con clave, ingresos y gastos, categorías personalizables, adjuntos locales, resumen de saldo, papelera recuperable y reportes exportables a PDF, CSV y Excel. El OCR local con Tesseract funciona en Windows. La arquitectura define ML Kit local para Android y un parser compartido de datos y partidas, todavía pendiente de integrar.
+La versión en desarrollo incluye perfiles locales con clave, ingresos y gastos, categorías personalizables, adjuntos locales, resumen de saldo, papelera recuperable y reportes exportables a PDF, CSV y Excel. El OCR local usa Tesseract en Windows y ML Kit en Android; propone comercio, fecha, total y artículos legibles para revisión. Android permite tomar fotos, elegir documentos y recibir archivos compartidos, incluidos ZIP con fotos/PDF.
 
 Los datos se guardan localmente en SQLite. El OCR no requiere conexión ni envía documentos a internet. El archivo de respaldo incluye datos, verificadores de clave y adjuntos, y no está cifrado; se debe guardar de forma privada.
 
@@ -32,7 +32,7 @@ El APK se compila localmente con Flutter y el SDK de Android:
 flutter build apk --release
 ```
 
-El resultado queda en `app/build/app/outputs/flutter-apk/app-release.apk`. La versión Android aún no incluye un motor OCR; esa integración está planificada.
+El resultado queda en `app/build/app/outputs/flutter-apk/app-release.apk`.
 
 Para preparar el entorno de desarrollo, instala Tesseract 5 para Windows y ejecuta `scripts/prepare-local-ocr.ps1`. El script copia el motor y sus DLL a `.tools/tesseract`, descarga el modelo español y conserva la licencia. El instalador incluye estos componentes automáticamente. Si no se encuentra el motor, el registro manual sigue disponible.
 

@@ -4,6 +4,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+dependencies {
+    // Bundled local model: receipt OCR works without an initial download.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+}
+
 android {
     namespace = "com.sgcg.control_gastos"
     compileSdk = flutter.compileSdkVersion

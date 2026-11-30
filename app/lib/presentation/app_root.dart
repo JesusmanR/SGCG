@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:file_selector/file_selector.dart';
 
 import '../data/app_database.dart';
+import '../data/receipt_import_service.dart';
 import 'backup_screen.dart';
 import 'screens.dart';
 
@@ -317,9 +320,27 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int selectedIndex = 0;
   int refreshToken = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _consumeSharedFiles());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _consumeSharedFiles();
+  }
 
   void _refresh() => setState(() => refreshToken++);
 
@@ -610,14 +631,49 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Future<void> _addExpense() async {
+  Future<void> _addExpense({XFile? initialAttachment}) async {
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) =>
-          ExpenseFormDialog(database: widget.database, profile: widget.profile),
+      builder: (_) => ExpenseFormDialog(
+        database: widget.database,
+        profile: widget.profile,
+        initialAttachment: initialAttachment,
+      ),
     );
     if (saved == true) _refresh();
+  }
+
+  Future<void> _consumeSharedFiles() async {
+    if (!Theme.of(context).platform.name.toLowerCase().contains('android'))
+      return;
+    try {
+      const channel = MethodChannel('com.sgcg.control_gastos/shared_files');
+      final shared =
+          await channel.invokeListMethod<Map<dynamic, dynamic>>(
+            'takePendingFiles',
+          ) ??
+          const [];
+      final importer = ReceiptImportService();
+      for (final entry in shared) {
+        final path = entry['path']?.toString();
+        final name = entry['name']?.toString();
+        if (path == null || name == null) continue;
+        try {
+          final files = await importer.expand(XFile(path, name: name));
+          for (final file in files) {
+            await _addExpense(initialAttachment: file);
+            if (!mounted) return;
+          }
+        } on ReceiptImportException catch (error) {
+          if (mounted)
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(error.message)));
+        }
+      }
+    } on PlatformException {
+      // Sharing is optional; normal navigation remains available.
+    }
   }
 }
 

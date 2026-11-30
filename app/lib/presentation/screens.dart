@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../data/app_database.dart';
 import '../data/attachment_storage.dart';
@@ -1267,10 +1268,12 @@ class ExpenseFormDialog extends StatefulWidget {
     required this.database,
     required this.profile,
     this.expense,
+    this.initialAttachment,
   });
   final AppDatabase database;
   final AppProfile profile;
   final Expense? expense;
+  final XFile? initialAttachment;
 
   @override
   State<ExpenseFormDialog> createState() => _ExpenseFormDialogState();
@@ -1285,9 +1288,11 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
   final paymentController = TextEditingController();
   late Future<List<ExpenseCategory>> categoriesFuture;
   late Future<List<ExpenseAttachment>> attachmentsFuture;
+  Future<void>? itemLoad;
   final attachmentStorage = AttachmentStorage();
   static const ocrService = ReceiptOcrService();
   XFile? pendingAttachment;
+  final itemEditors = <_ExpenseItemEditor>[];
   String? categoryId;
   DateTime expenseDate = DateTime.now();
   bool saving = false;
@@ -1298,6 +1303,12 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
   @override
   void initState() {
     super.initState();
+    pendingAttachment = widget.initialAttachment;
+    if (pendingAttachment != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _analyzeReceipt();
+      });
+    }
     categoriesFuture = widget.database.categoriesFor(widget.profile.id);
     attachmentsFuture = widget.expense == null
         ? Future.value(const <ExpenseAttachment>[])
@@ -1313,6 +1324,12 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
       paymentController.text = expense.paymentMethod ?? '';
       categoryId = expense.categoryId;
       expenseDate = expense.expenseDate;
+      itemLoad = widget.database.expenseItemsFor(expense.id).then((items) {
+        if (!mounted) return;
+        setState(() {
+          itemEditors.addAll(items.map(_ExpenseItemEditor.fromItem));
+        });
+      });
     }
   }
 
@@ -1323,10 +1340,14 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
     merchantController.dispose();
     noteController.dispose();
     paymentController.dispose();
+    for (final item in itemEditors) {
+      item.dispose();
+    }
     super.dispose();
   }
 
   Future<void> _save() async {
+    await itemLoad;
     if (!formKey.currentState!.validate()) return;
     final amount = parseMoney(amountController.text)!;
     if (categoryId == null) return;
@@ -1376,6 +1397,10 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
         notes: values['notes'] as String?,
       );
     }
+    await widget.database.replaceExpenseItems(
+      expenseId,
+      itemEditors.map((item) => item.toDraft()).toList(),
+    );
     final selectedAttachment = pendingAttachment;
     if (selectedAttachment != null) {
       final stored = await attachmentStorage.save(selectedAttachment);
@@ -1395,23 +1420,46 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
       acceptedTypeGroups: const [
         XTypeGroup(
           label: 'Recibos y documentos',
-          extensions: ['jpg', 'jpeg', 'png', 'pdf', 'docx'],
+          extensions: ['jpg', 'jpeg', 'png', 'pdf', 'docx', 'zip'],
         ),
       ],
     );
     if (file == null) return;
     final size = await file.length();
-    if (size > 15 * 1024 * 1024) {
+    if (size > 25 * 1024 * 1024) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('El archivo supera el límite de 15 MB.'),
+            content: Text('El archivo supera el límite de 25 MB.'),
           ),
         );
       }
       return;
     }
     setState(() => pendingAttachment = file);
+  }
+
+  Future<void> _capturePhoto() async {
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: ImageSource.camera,
+        imageQuality: 90,
+        maxWidth: 2500,
+      );
+      if (photo == null) return;
+      setState(() => pendingAttachment = photo);
+      await _analyzeReceipt();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No se pudo abrir la cámara. Revisa los permisos del dispositivo.',
+            ),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _analyzeReceipt() async {
@@ -1451,6 +1499,19 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
           suggestion.date!.month,
           suggestion.date!.day,
         );
+      }
+      for (final item in suggestion.items) {
+        itemEditors.add(_ExpenseItemEditor.fromDraft(item));
+      }
+      if (itemEditors.isNotEmpty && suggestion.amountCents == null) {
+        final sum = itemEditors.fold<int>(
+          0,
+          (total, item) => total + (item.totalCents ?? 0),
+        );
+        if (sum > 0)
+          amountController.text = (sum / 100)
+              .toStringAsFixed(sum % 100 == 0 ? 0 : 2)
+              .replaceAll('.', ',');
       }
       setState(() {
         ocrConfidence = suggestion.confidence;
@@ -1582,13 +1643,19 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
                       OutlinedButton.icon(
                         onPressed: _pickAttachment,
                         icon: const Icon(Icons.attach_file),
-                        label: const Text('Adjuntar archivo'),
+                        label: const Text('Adjuntar'),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: _capturePhoto,
+                        icon: const Icon(Icons.photo_camera_outlined),
+                        label: const Text('Foto'),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           pendingAttachment?.name ??
-                              'JPG, PNG, PDF o DOCX · hasta 15 MB',
+                              'Foto, JPG, PNG, PDF, ZIP o DOCX',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall,
@@ -1621,6 +1688,57 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
                         ),
                       ),
                     ),
+                  ],
+                  if (itemEditors.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Artículos detectados (${itemEditors.length})',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                    for (var i = 0; i < itemEditors.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: TextFormField(
+                                controller:
+                                    itemEditors[i].descriptionController,
+                                decoration: InputDecoration(
+                                  labelText: 'Artículo ${i + 1}',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 2,
+                              child: TextFormField(
+                                initialValue: itemEditors[i].formattedTotal,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                decoration: const InputDecoration(
+                                  labelText: 'Valor',
+                                ),
+                                onChanged: (value) =>
+                                    itemEditors[i].setTotal(value),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Quitar artículo',
+                              onPressed: () => setState(() {
+                                itemEditors.removeAt(i).dispose();
+                              }),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                   if (ocrNotice != null)
                     Padding(
@@ -1690,6 +1808,37 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
       ],
     );
   }
+}
+
+class _ExpenseItemEditor {
+  _ExpenseItemEditor({required String description, required int totalCents})
+    : descriptionController = TextEditingController(text: description),
+      totalCents = totalCents;
+
+  factory _ExpenseItemEditor.fromItem(ExpenseItem item) => _ExpenseItemEditor(
+    description: item.description,
+    totalCents: item.totalCents,
+  );
+  factory _ExpenseItemEditor.fromDraft(ExpenseItemDraft item) =>
+      _ExpenseItemEditor(
+        description: item.description,
+        totalCents: item.totalCents,
+      );
+
+  final TextEditingController descriptionController;
+  int? totalCents;
+  String get formattedTotal => totalCents == null
+      ? ''
+      : (totalCents! / 100)
+            .toStringAsFixed(totalCents! % 100 == 0 ? 0 : 2)
+            .replaceAll('.', ',');
+  void setTotal(String value) => totalCents = parseMoney(value);
+  ExpenseItemDraft toDraft() => ExpenseItemDraft(
+    description: descriptionController.text.trim(),
+    totalCents: totalCents ?? 0,
+    unitAmountCents: totalCents,
+  );
+  void dispose() => descriptionController.dispose();
 }
 
 class CategoriesScreen extends StatefulWidget {

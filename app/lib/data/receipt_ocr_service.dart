@@ -1,9 +1,12 @@
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfx/pdfx.dart';
+
+import 'app_database.dart';
 
 class ReceiptOcrSuggestion {
   const ReceiptOcrSuggestion({
@@ -12,6 +15,7 @@ class ReceiptOcrSuggestion {
     this.currency,
     this.date,
     this.confidence,
+    this.items = const [],
   });
 
   final String? merchant;
@@ -19,6 +23,7 @@ class ReceiptOcrSuggestion {
   final String? currency;
   final DateTime? date;
   final double? confidence;
+  final List<ExpenseItemDraft> items;
 }
 
 class ReceiptOcrService {
@@ -26,12 +31,15 @@ class ReceiptOcrService {
 
   static const maxFileBytes = 15 * 1024 * 1024;
   static const maxPdfPages = 10;
+  static const _androidChannel = MethodChannel(
+    'com.sgcg.control_gastos/receipt_ocr',
+  );
 
-  bool get isConfigured => _findRuntime() != null;
+  bool get isConfigured => Platform.isAndroid || _findRuntime() != null;
 
   Future<ReceiptOcrSuggestion> analyze(XFile file) async {
-    final runtime = _findRuntime();
-    if (runtime == null) {
+    final runtime = Platform.isAndroid ? null : _findRuntime();
+    if (!Platform.isAndroid && runtime == null) {
       throw const ReceiptOcrException(
         'No se encontró el motor de lectura local. Reinstala la aplicación.',
       );
@@ -62,11 +70,11 @@ class ReceiptOcrService {
     return suggestion;
   }
 
-  Future<String> _recognizeImage(_TesseractRuntime runtime, String imagePath) {
+  Future<String> _recognizeImage(_TesseractRuntime? runtime, String imagePath) {
     return _recognizePath(runtime, imagePath);
   }
 
-  Future<String> _recognizePdf(_TesseractRuntime runtime, XFile file) async {
+  Future<String> _recognizePdf(_TesseractRuntime? runtime, XFile file) async {
     PdfDocument? document;
     final temporaryImages = <File>[];
     try {
@@ -124,9 +132,37 @@ class ReceiptOcrService {
   }
 
   Future<String> _recognizePath(
-    _TesseractRuntime runtime,
+    _TesseractRuntime? runtime,
     String imagePath,
   ) async {
+    if (Platform.isAndroid) {
+      try {
+        final text = await _androidChannel
+            .invokeMethod<String>('recognizeImage', {'path': imagePath})
+            .timeout(const Duration(seconds: 60));
+        if (text == null || text.trim().isEmpty) {
+          throw const ReceiptOcrException(
+            'No se encontró texto legible en esta imagen.',
+          );
+        }
+        return text;
+      } on ReceiptOcrException {
+        rethrow;
+      } on PlatformException {
+        throw const ReceiptOcrException(
+          'No se pudo reconocer el texto. Prueba con una imagen más nítida.',
+        );
+      } on Exception {
+        throw const ReceiptOcrException(
+          'La lectura tardó demasiado. Intenta con una imagen más pequeña.',
+        );
+      }
+    }
+    if (runtime == null) {
+      throw const ReceiptOcrException(
+        'El motor local no está disponible en este dispositivo.',
+      );
+    }
     try {
       final result = await Process.run(
         runtime.executable.path,
@@ -211,6 +247,7 @@ class _ReceiptParser {
     final merchant = _findMerchant(lines, normalizedLines);
     final amountResult = _findTotal(lines, normalizedLines);
     final date = _findDate(rawText);
+    final items = _findItems(lines, normalizedLines);
     final confidences = <double>[
       if (merchant != null) 0.55,
       if (amountResult != null) amountResult.$2,
@@ -221,10 +258,74 @@ class _ReceiptParser {
       amountCents: amountResult?.$1,
       currency: amountResult == null ? null : 'COP',
       date: date,
+      items: items,
       confidence: confidences.isEmpty
           ? null
           : confidences.reduce((a, b) => a + b) / confidences.length,
     );
+  }
+
+  static List<ExpenseItemDraft> _findItems(
+    List<String> lines,
+    List<String> normalized,
+  ) {
+    final results = <ExpenseItemDraft>[];
+    final skip = RegExp(
+      r'\b(TOTAL|SUBTOTAL|IVA|IMPOCONSUMO|PROPINA|CAMBIO|DEVOLUCION|DESCUENTO|BASE|PAGADO|AHORRO|PUNTOS|NIT|FECHA|FACTURA|RESOLUCION|CAJERO|TARJETA|EFECTIVO)\b',
+    );
+    final amountPattern = RegExp(
+      r'(?<!\d)(?:\$\s*)?\d[\d., ]{1,14}\d|(?<!\d)\d{1,12}(?!\d)',
+    );
+    for (var index = 0; index < lines.length; index++) {
+      final line = lines[index];
+      final plain = normalized[index];
+      if (skip.hasMatch(plain)) continue;
+      final matches = amountPattern.allMatches(line).toList();
+      if (matches.isEmpty) continue;
+      final last = matches.last;
+      final amount = _parseAmount(last.group(0)!);
+      if (amount == null || amount <= 0) continue;
+      final quantityMatch = RegExp(r'^\s*(\d{1,3})\s*[xX×]\s*')
+          .firstMatch(line);
+      final quantityMilli = quantityMatch == null
+          ? 1000
+          : int.parse(quantityMatch.group(1)!) * 1000;
+      var descriptionLine = line.replaceRange(0, quantityMatch?.end ?? 0, ' ');
+      for (final match
+          in amountPattern.allMatches(descriptionLine).toList().reversed) {
+        descriptionLine = descriptionLine.replaceRange(
+          match.start,
+          match.end,
+          ' ',
+        );
+      }
+      final description = descriptionLine
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .replaceAll(RegExp(r'^[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+'), '')
+          .trim();
+      if (description.length < 2 || description.length > 100) continue;
+      final letterCount = RegExp(r'[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]')
+          .allMatches(description)
+          .length;
+      if (letterCount < 2) continue;
+      final unitAmount = quantityMatch != null && matches.length >= 3
+          ? _parseAmount(matches[matches.length - 2].group(0)!)
+          : quantityMatch != null
+          ? (amount * 1000 ~/ quantityMilli)
+          : matches.length >= 2
+          ? _parseAmount(matches[matches.length - 2].group(0)!)
+          : amount;
+      results.add(
+        ExpenseItemDraft(
+          description: description,
+          totalCents: amount,
+          quantityMilli: quantityMilli,
+          unitAmountCents: unitAmount,
+        ),
+      );
+      if (results.length == 50) break;
+    }
+    return results;
   }
 
   static String? _findMerchant(List<String> lines, List<String> normalized) {

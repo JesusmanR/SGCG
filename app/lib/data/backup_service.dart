@@ -76,7 +76,8 @@ class BackupService {
     if (document is! Map<String, dynamic> ||
         document['format'] != formatName ||
         document['formatVersion'] != formatVersion ||
-        document['schemaVersion'] != database.schemaVersion ||
+        !(document['schemaVersion'] == 3 ||
+            document['schemaVersion'] == database.schemaVersion) ||
         document['tables'] is! Map ||
         document['files'] is! Map) {
       throw const FormatException(
@@ -85,6 +86,7 @@ class BackupService {
     }
 
     final tables = Map<String, dynamic>.from(document['tables'] as Map);
+    tables.putIfAbsent('expenseItems', () => <Map<String, dynamic>>[]);
     final attachmentRows = (tables['attachments'] as List)
         .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();

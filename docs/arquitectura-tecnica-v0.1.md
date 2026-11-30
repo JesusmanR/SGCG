@@ -14,7 +14,7 @@
 | Organización | Vistas + ViewModels + repositorios + servicios | Separa la interfaz de las reglas y del almacenamiento, permitiendo cambiar la base local o incorporar una API sin rehacer pantallas. |
 | OCR | Tesseract en Windows, ML Kit local en Android y parser de campos/partidas en Dart | Usa el motor adecuado para cada plataforma y procesa comprobantes localmente. |
 | Importación Android | Destino de Android Sharesheet para imágenes, PDF y ZIP | Permite recibir archivos elegidos desde WhatsApp y otras apps sin leer sus conversaciones. |
-| Cámara Android | Captura puntual integrada al flujo de adjuntar | El permiso se solicita cuando la persona elige tomar una foto. |
+| Cámara Android | Captura puntual integrada al flujo de adjuntar | Se abre desde el formulario; Android gestiona el permiso de cámara si el dispositivo lo requiere. |
 | Archivos adjuntos | Archivos locales con metadatos en SQLite | Evita guardar imágenes y PDF grandes como datos binarios dentro de la base. |
 | Instalación | Instalador de Windows por usuario | Reduce la necesidad de permisos de administrador y mantiene los datos en el perfil de Windows. |
 
@@ -70,7 +70,7 @@ Cada función tendrá una vista para presentar datos y un ViewModel para gestion
 
 La primera compilación funcional usa tablas `profiles`, `expense_categories`, `expenses`, `incomes` y `expense_attachments`, con `profile_id` como separación de datos. El modelo con libros (`ledgers` y `ledger_members`) sigue siendo el diseño objetivo si se confirma que habrá libros compartidos; antes de habilitar esa modalidad habrá que añadir la relación y migrar los registros existentes.
 
-La interfaz en desarrollo ya incluye perfiles con clave local, categorías, ingresos y gastos, adjuntos locales, saldo acumulado, papelera y exportación PDF/CSV/XLSX. El OCR de Windows usa Tesseract. Para Android se definió ML Kit como motor local, pero falta integrarlo. `pdfx` rasteriza PDF a imágenes temporales; el parser compartido de campos y partidas también está pendiente. Los respaldos incluyen adjuntos; todavía no están cifrados. El instalador de Windows se genera con Inno Setup.
+La interfaz en desarrollo ya incluye perfiles con clave local, categorías, ingresos y gastos, adjuntos locales, saldo acumulado, papelera y exportación PDF/CSV/XLSX. El OCR de Windows usa Tesseract y Android usa ML Kit incluido en el APK. El parser local propone comercio, fecha, total y partidas legibles; la interpretación de facturas requiere validarse con comprobantes reales variados. `pdfx` rasteriza PDF a imágenes temporales. Android recibe archivos compartidos y procesa ZIP con límites de tamaño. Los respaldos incluyen adjuntos; todavía no están cifrados. El instalador de Windows se genera con Inno Setup.
 
 ### Aplicación Windows
 
@@ -121,7 +121,7 @@ La papelera se modelará con `deleted_at` y `deleted_by`. Los informes excluirá
 
 ## 5. OCR, partidas e importación local
 
-1. Windows ejecuta Tesseract 5 con el modelo español. Android ejecutará ML Kit Text Recognition para escritura latina con el modelo incluido en la app, de modo que el primer reconocimiento no dependa de una descarga.
+1. Windows ejecuta Tesseract 5 con el modelo español. Android ejecuta ML Kit Text Recognition para escritura latina con el modelo incluido en la app, de modo que el reconocimiento no depende de una descarga inicial.
 2. `pdfx` rasteriza cada página del PDF en imágenes temporales. Las fotos y las páginas se pasan al motor local; los temporales se eliminan al completar o cancelar.
 3. Los motores OCR devuelven texto y posiciones. Un parser Dart compartido organiza campos generales y posibles renglones de artículos, cantidades, importes, impuestos y descuentos.
 4. Se crea un borrador único por factura. Los artículos se guardan en `expense_items`; el importe total del gasto se cuenta una vez. Las partidas sirven para mostrar detalle y contrastar importes.
@@ -157,7 +157,7 @@ La especificación funcional v0.2 establece provisionalmente que cada perfil ver
 5. Implementar resumen mensual e informes filtrables. **Completado para primera entrega.**
 6. Implementar exportación PDF, CSV y XLSX. **Completado para primera entrega.**
 7. Implementar adjuntos, copias de seguridad y restauración.
-8. Integrar OCR local por plataforma, importación desde cámara/compartir/ZIP y parser de facturas; validar campos y partidas con comprobantes colombianos.
+8. OCR local, captura de cámara, recepción compartida y extracción ZIP inicial implementados; queda pendiente validar/ampliar la extracción con comprobantes colombianos variados.
 9. Preparar y verificar instalador por usuario para Windows.
 
 La selección concreta de paquetes de gráficos, XLSX, PDF, cifrado e instalador se hará justo antes de programar cada componente, comprobando mantenimiento y compatibilidad con la versión estable disponible en ese momento.
