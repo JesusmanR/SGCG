@@ -125,27 +125,36 @@ El formulario validará valores mayores que cero, campos requeridos y categoría
 
 ### 3.5 Reconocimiento y revisión OCR
 
-1. **Seleccionar:** elegir imagen o PDF. Mostrar formatos, tamaño y páginas permitidas.
-2. **Procesar localmente:** informar que el comprobante se analiza en el dispositivo y mostrar el estado de lectura.
-3. **Revisar:** mostrar los campos sugeridos y permitir corregirlos.
+1. **Entrada:** permitir tomar foto, elegir imagen/PDF/ZIP o abrir Control de gastos desde el menú Compartir de Android.
+2. **Cámara:** solicitar permiso solo al tocar “Tomar foto”. Si se rechaza, mantener disponible la selección de archivos.
+3. **ZIP:** mostrar los documentos encontrados antes de analizarlos; permitir quitar archivos irrelevantes y mostrar progreso por comprobante.
+4. **Procesar localmente:** informar que el documento se analiza en el dispositivo y mostrar el estado por página/archivo.
+5. **Revisar:** mostrar los datos generales y las partidas reconocidas, y permitir corregirlas.
 
 ```text
 ┌────────────────────────────────────────────────────────────────┐
 │ Revisa los datos detectados                                    │
 │                                                                │
-│ [Vista del documento]       Comercio       [                    ]│
-│                             Fecha          [                    ]│
-│                             Total COP      [                    ]│
-│                             Impuestos      [                    ]│
-│                             Nombre *       [                    ]│
-│                             Categoría *    [ Seleccionar     ▾ ]│
+│ [Vista del documento]       Comercio/NIT   [                    ]│
+│                             Factura #       [                    ]│
+│                             Fecha           [                    ]│
+│                             Subtotal        [                    ]│
+│                             Descuentos      [                    ]│
+│                             Impuestos       [                    ]│
+│                             Total COP       [                    ]│
+│ Artículos                                                       │
+│ [Descripción] [Cant.] [Valor unit.] [Total línea] [Editar]      │
+│ [Agregar artículo]                                               │
+│ Nombre *       [                    ] Categoría * [         ▾ ] │
+│ Método de pago [                    ]                           │
 │                                                                │
 │ El reconocimiento puede equivocarse. Revisa el total.          │
-│                 [Volver] [Guardar gasto]                       │
+│ Se guardará un gasto con el detalle anterior.                   │
+│                 [Volver] [Guardar un gasto]                    │
 └────────────────────────────────────────────────────────────────┘
 ```
 
-Si la detección falla, ofrecer “Completar manualmente” conservando el formulario. No mostrar una confianza numérica salvo que el proveedor exponga un valor interpretable y se defina su significado.
+Si la detección falla, ofrecer “Completar manualmente” conservando el formulario. Si un ZIP tiene varias facturas, mostrar borradores independientes y confirmar cada gasto por separado. La app no crea automáticamente varios gastos desde las líneas de una sola factura. Los campos ausentes o dudosos se resaltan para que el usuario complete la mínima cantidad posible.
 
 ### 3.6 Informes
 

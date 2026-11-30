@@ -3,7 +3,7 @@
 **Versión:** 0.1  
 **Estado:** propuesta para revisión  
 **Fecha:** 5 de noviembre de 2026  
-**Relacionada con:** [Especificación funcional v0.2](especificacion-funcional-v0.2.md)
+**Relacionada con:** [Especificación funcional v0.3](especificacion-funcional-v0.2.md)
 
 ## 1. Decisiones principales
 
@@ -12,7 +12,9 @@
 | Aplicación | Flutter y Dart | Permite comenzar en Windows y compartir buena parte del código con Android, iOS y web. Cada plataforma requerirá adaptar y validar sus pantallas. |
 | Persistencia Windows | SQLite local mediante Drift | Los datos son estructurados y relacionales; Drift añade consultas tipadas, flujos reactivos y migraciones de esquema. |
 | Organización | Vistas + ViewModels + repositorios + servicios | Separa la interfaz de las reglas y del almacenamiento, permitiendo cambiar la base local o incorporar una API sin rehacer pantallas. |
-| OCR | Tesseract 5 local con modelo español y extracción de campos en Dart | Funciona sin conexión, no envía comprobantes y no genera cargos por documento. |
+| OCR | Tesseract en Windows, ML Kit local en Android y parser de campos/partidas en Dart | Usa el motor adecuado para cada plataforma y procesa comprobantes localmente. |
+| Importación Android | Destino de Android Sharesheet para imágenes, PDF y ZIP | Permite recibir archivos elegidos desde WhatsApp y otras apps sin leer sus conversaciones. |
+| Cámara Android | Captura puntual integrada al flujo de adjuntar | El permiso se solicita cuando la persona elige tomar una foto. |
 | Archivos adjuntos | Archivos locales con metadatos en SQLite | Evita guardar imágenes y PDF grandes como datos binarios dentro de la base. |
 | Instalación | Instalador de Windows por usuario | Reduce la necesidad de permisos de administrador y mantiene los datos en el perfil de Windows. |
 
@@ -28,9 +30,11 @@ flowchart LR
     R --> DB[(SQLite local / Drift)]
     R --> FS[(Adjuntos y copias locales)]
     R --> EX[Exportación PDF / CSV / XLSX]
-    UI -->|Imagen o página PDF| OCR[Tesseract local + modelo español]
-    OCR -->|Texto reconocido| PARSER[Parser local de campos]
-    PARSER -->|Sugerencias editables| UI
+    CAM[Foto, archivo o compartir desde otra app] --> IMPORT[Importación local y validación ZIP]
+    IMPORT --> OCR[Motor OCR local por plataforma]
+    OCR -->|Texto y geometría| PARSER[Parser local de campos y partidas]
+    PARSER -->|Borrador de un gasto con detalle| UI
+    UI -->|Confirmación| R
 ```
 
 Las operaciones habituales y el OCR no dependen de internet. La conexión se usará para futuras funciones sincronizadas, si se aprueban.
@@ -66,7 +70,7 @@ Cada función tendrá una vista para presentar datos y un ViewModel para gestion
 
 La primera compilación funcional usa tablas `profiles`, `expense_categories`, `expenses`, `incomes` y `expense_attachments`, con `profile_id` como separación de datos. El modelo con libros (`ledgers` y `ledger_members`) sigue siendo el diseño objetivo si se confirma que habrá libros compartidos; antes de habilitar esa modalidad habrá que añadir la relación y migrar los registros existentes.
 
-La interfaz en desarrollo ya incluye perfiles con clave local, categorías, ingresos y gastos, adjuntos locales, saldo acumulado, papelera y exportación PDF/CSV/XLSX. El OCR local usa Tesseract para imágenes y `pdfx` para convertir páginas PDF en imágenes temporales; el parser propone comercio, total y fecha. La rama `codex/copias-seguridad` añade respaldos portables y restauración transaccional, incluidos los adjuntos. Los respaldos no están cifrados todavía. La rama `codex/instalador-windows` genera un instalador de Windows con Inno Setup.
+La interfaz en desarrollo ya incluye perfiles con clave local, categorías, ingresos y gastos, adjuntos locales, saldo acumulado, papelera y exportación PDF/CSV/XLSX. El OCR de Windows usa Tesseract. Para Android se definió ML Kit como motor local, pero falta integrarlo. `pdfx` rasteriza PDF a imágenes temporales; el parser compartido de campos y partidas también está pendiente. Los respaldos incluyen adjuntos; todavía no están cifrados. El instalador de Windows se genera con Inno Setup.
 
 ### Aplicación Windows
 
@@ -88,7 +92,8 @@ Tablas iniciales propuestas:
 | `ledger_members` | Relación entre perfil y libro; permite evolucionar a libros compartidos. |
 | `categories` | Nombre, color/ícono, orden, estado activo/archivado y libro propietario. |
 | `payment_methods` | Nombre, orden y estado activo/archivado. |
-| `expenses` | Importe, fecha, nombre, categoría, método, comercio, nota, libro, creador, modificador y campos de papelera. |
+| `expenses` | Importe total del comprobante, fecha, nombre, categoría, método, comercio, nota, libro, creador, modificador y campos de papelera. |
+| `expense_items` | Artículos/servicios del comprobante: descripción, cantidad, valor unitario, impuestos/descuento por línea y total de línea. Cada fila pertenece a un gasto. |
 | `incomes` | Importe, fecha, nombre, origen, nota, perfil y campos de papelera. |
 | `attachments` | Tipo, ruta local relativa, tamaño, huella del archivo y gasto asociado. |
 | `schema_info` | Versión de esquema para migraciones y restauración compatible. |
@@ -114,14 +119,18 @@ La papelera se modelará con `deleted_at` y `deleted_by`. Los informes excluirá
 - El aislamiento de registros en repositorios se aplicará siempre por `ledger_id` activo.
 - El inicio local identifica perfiles dentro de la aplicación; no equivale a una cuenta en línea ni protege frente a otra persona con acceso directo a los archivos del mismo Windows. La decisión de cifrar la base y los adjuntos en reposo debe cerrarse antes de implementar el login.
 
-## 5. OCR local
+## 5. OCR, partidas e importación local
 
-1. La aplicación acepta imágenes JPG/JPEG y PNG, además de PDF, hasta 15 MB y 10 páginas.
-2. En PDF, `pdfx` rasteriza cada página en un directorio temporal; las imágenes temporales se eliminan al finalizar.
-3. Tesseract procesa las imágenes con el modelo de español incluido en el instalador. El proceso corre en el mismo equipo.
-4. Un parser en Dart identifica posibles campos de comercio, total y fecha. Las sugerencias se cargan al formulario y siempre se revisan antes de guardar.
+1. Windows ejecuta Tesseract 5 con el modelo español. Android ejecutará ML Kit Text Recognition para escritura latina con el modelo incluido en la app, de modo que el primer reconocimiento no dependa de una descarga.
+2. `pdfx` rasteriza cada página del PDF en imágenes temporales. Las fotos y las páginas se pasan al motor local; los temporales se eliminan al completar o cancelar.
+3. Los motores OCR devuelven texto y posiciones. Un parser Dart compartido organiza campos generales y posibles renglones de artículos, cantidades, importes, impuestos y descuentos.
+4. Se crea un borrador único por factura. Los artículos se guardan en `expense_items`; el importe total del gasto se cuenta una vez. Las partidas sirven para mostrar detalle y contrastar importes.
+5. Los campos de baja confianza quedan marcados para revisión. Ningún gasto ni línea reconocida se confirma sin acción de la persona.
+6. Android recibe `ACTION_SEND`/`ACTION_SEND_MULTIPLE` mediante destinos explícitos del sistema. La app lee los URI compartidos con permiso temporal y copia el archivo a su espacio privado para procesarlo.
+7. Los ZIP se extraen en un directorio temporal privado con límites de tamaño, cantidad y tipos permitidos. Se rechaza extracción que escape el directorio, archivos anidados/protegidos y contenido que exceda los límites.
+8. La cámara solo se inicializa después de que la persona elige “Tomar foto”. El permiso se solicita entonces; si se deniega, se conserva la importación mediante selector de fotos/archivos.
 
-No se transmiten documentos ni se usa una API de pago. La precisión depende de la calidad de la imagen y de los formatos de recibo; los valores detectados no sustituyen la revisión de la persona. El instalador debe incluir Tesseract, sus bibliotecas y los avisos de licencia de sus componentes.
+No se transmiten documentos. El reconocimiento de texto por sí solo no entiende la estructura contable: el parser de recibos debe validarse con un conjunto representativo de comprobantes colombianos y permitir corrección antes de guardar. Los avisos de licencia de cada motor y biblioteca deben acompañar sus paquetes.
 
 ## 6. Modelo de acceso flexible
 
@@ -148,7 +157,7 @@ La especificación funcional v0.2 establece provisionalmente que cada perfil ver
 5. Implementar resumen mensual e informes filtrables. **Completado para primera entrega.**
 6. Implementar exportación PDF, CSV y XLSX. **Completado para primera entrega.**
 7. Implementar adjuntos, copias de seguridad y restauración.
-8. Integrar la pasarela OCR y validar reconocimiento con recibos colombianos de prueba.
+8. Integrar OCR local por plataforma, importación desde cámara/compartir/ZIP y parser de facturas; validar campos y partidas con comprobantes colombianos.
 9. Preparar y verificar instalador por usuario para Windows.
 
 La selección concreta de paquetes de gráficos, XLSX, PDF, cifrado e instalador se hará justo antes de programar cada componente, comprobando mantenimiento y compatibilidad con la versión estable disponible en ese momento.
@@ -157,6 +166,6 @@ La selección concreta de paquetes de gráficos, XLSX, PDF, cifrado e instalador
 
 1. **Datos por perfil o compartidos:** sigue pendiente la respuesta. Hasta entonces se usa como supuesto un libro privado por perfil, con soporte de modelo para compartir posteriormente.
 2. **Cifrado local:** decidir si se cifran base y adjuntos con una clave protegida por Windows, y cómo afectará a la recuperación de clave y a copias de seguridad.
-3. **Despliegue OCR:** crear el proyecto y Expense Parser en Google Cloud, elegir región y responsable de costos, configurar la pasarela y reemplazar el token compartido de prototipo por autenticación por usuario o dispositivo y límites de consumo antes de distribuir la aplicación.
+3. **Validación OCR:** reunir comprobantes colombianos de distintas tiendas, formatos y calidades de imagen; medir por separado el reconocimiento de texto y la extracción de campos/partidas antes de distribuir la función.
 4. **Nombre y estilo visual:** pendiente.
 

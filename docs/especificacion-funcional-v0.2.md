@@ -1,18 +1,20 @@
 # Especificación funcional — Control de gastos
 
-**Versión:** 0.2  
-**Estado:** alcance base aprobado; implementación inicial en desarrollo  
+**Versión:** 0.3
+**Estado:** alcance ampliado para revisión; implementación en desarrollo
 **Fecha:** 5 de noviembre de 2026
 
 ## 1. Propósito
 
-Aplicación personal para registrar y analizar gastos. La primera versión se instalará y ejecutará en Windows, trabajará sin conexión para las funciones principales y guardará los datos en el equipo. El reconocimiento de documentos requerirá conexión a internet.
+Aplicación personal para registrar y analizar gastos. La primera versión se instalará en Windows y Android, guardará los datos en el equipo y permitirá registrar, consultar y analizar sin conexión. El OCR también será local.
 
 El diseño debe permitir incorporar posteriormente aplicaciones para Android e iOS y una versión web con sincronización, sin que esta expansión forme parte de la primera entrega.
 
 ## 2. Objetivos de la primera versión
 
 - Registrar gastos con datos manuales o con ayuda del reconocimiento de un recibo.
+- Importar comprobantes desde cámara, archivos del dispositivo y documentos compartidos desde otras aplicaciones.
+- Reconocer artículos de una factura como detalle de un único gasto, sin duplicar su valor en los totales.
 - Organizar los gastos en categorías personalizables.
 - Consultar totales y gráficos por fechas y categorías.
 - Generar informes diarios, semanales, mensuales y anuales.
@@ -107,14 +109,34 @@ Para reflejar dinero que ya existía antes de empezar a usar la aplicación, se 
 
 ### 7.2 Registrar un gasto desde un documento
 
-1. El usuario selecciona una imagen JPG/JPEG, PNG o PDF, o toma una foto cuando el equipo disponga de cámara.
-2. La aplicación indica que el reconocimiento se ejecuta localmente en el equipo.
-3. Tesseract propone texto y la aplicación intenta identificar comercio, fecha y total.
-4. La aplicación presenta los valores detectados y permite corregirlos. Ningún dato se guarda como gasto hasta que el usuario confirme.
-5. El usuario asigna o confirma nombre, categoría y método de pago, y guarda.
-6. Si falla el reconocimiento, el usuario puede completar el formulario manualmente.
+1. El usuario puede elegir una imagen o PDF, tomar una foto desde la app o compartir un comprobante hacia la app desde otra aplicación.
+2. El OCR se ejecuta en el dispositivo. Se admiten JPG/JPEG, PNG y PDF; la importación también acepta ZIP con archivos compatibles.
+3. El reconocimiento propone los datos generales del comprobante y sus partidas: comercio, NIT, número y fecha de factura, subtotal, impuestos, descuentos, total, descripción de artículos, cantidades, valores unitarios y valores por línea, cuando estén presentes y sean legibles.
+4. La app crea un borrador de un gasto por comprobante. Las partidas se guardan como detalle de ese gasto y nunca se convierten en gastos independientes.
+5. La revisión muestra los campos reconocidos y deja al usuario completar solo los datos ausentes o corregir los dudosos. Se confirma antes de guardar.
+6. Categoría y método de pago se pueden sugerir a partir de hábitos locales, pero siempre se pueden cambiar. Si no hay sugerencia fiable, se solicita ese dato.
+7. El comprobante original y los archivos importados se adjuntan al gasto confirmado. Si el OCR falla, se conserva el borrador para completarlo manualmente.
 
-Los valores detectados se consideran sugerencias, no una validación contable. El OCR inicial se limitará a documentos de hasta 10 páginas y 15 MB. El documento original solo se conserva como adjunto del gasto después de confirmar el registro. DOCX y otros documentos se podrán adjuntar, pero no se procesarán con OCR en la primera versión.
+El total del comprobante se registra una sola vez en el gasto; las partidas no se vuelven a sumar a los totales del informe. La suma de las partidas se usa como comprobación auxiliar, porque impuestos, descuentos, propinas y redondeos pueden explicar diferencias frente al total.
+
+El OCR y la extracción semántica son etapas distintas: un motor obtiene texto y un parser local identifica campos y partidas. La app nunca presenta un resultado como dato contable validado. El OCR se limita a archivos de hasta 15 MB y PDF de hasta 10 páginas. DOCX puede adjuntarse, pero no se procesa con OCR inicialmente.
+
+### 7.2.1 Importar archivos ZIP
+
+- Android permite compartir un archivo desde WhatsApp u otra app y elegir Control de gastos en el selector de destinos. La app debe admitir compartir un solo archivo y varios archivos, incluidos los tipos ZIP que WhatsApp utilice.
+- La selección explícita en el menú de compartir es necesaria; la app no lee ni intercepta conversaciones o descargas de WhatsApp en segundo plano.
+- Al recibir un ZIP, la app copia el archivo a su espacio privado, inspecciona su contenido y muestra una vista previa antes de procesarlo.
+- Se extraen solo imágenes y PDF compatibles. Se rechazan archivos dañados, protegidos con contraseña, anidados o que excedan los límites de importación.
+- Se recomienda limitar cada ZIP a 25 MB comprimidos, 10 comprobantes y 50 MB descomprimidos en total. Cada comprobante mantiene el límite de 15 MB y 10 páginas.
+- Un comprobante con varias líneas produce un borrador de gasto con varias partidas. Si un ZIP contiene varias facturas, se presenta una cola de borradores, uno por factura, para revisar y confirmar por separado.
+- El ZIP original se conserva como adjunto de los borradores confirmados. Los archivos extraídos temporales se eliminan al cerrar o completar la importación.
+
+### 7.2.2 Cámara y permisos
+
+- La app solicita permiso de cámara cuando el usuario pulsa “Tomar foto”, no durante la instalación ni al iniciar la app.
+- Si se deniega el permiso, se puede continuar seleccionando una foto o un archivo existente.
+- La selección de fotos y documentos utiliza el selector del sistema siempre que sea posible, sin pedir acceso general a toda la galería o almacenamiento.
+- La foto capturada se previsualiza y se puede repetir antes de iniciar el OCR.
 
 ### 7.3 Consultar gastos
 
@@ -185,15 +207,22 @@ Cada informe incluirá periodo, fecha de generación, total general, totales por
 13. Registrar un ingreso aumenta el saldo por el mismo valor; registrar un gasto lo reduce.
 14. Editar, restaurar o mover a papelera un ingreso recalcula el saldo.
 15. Un saldo negativo se muestra y no impide registrar el gasto.
+16. Una factura con varios artículos genera un gasto y conserva los artículos como detalle.
+17. El total del comprobante solo afecta una vez al saldo y los informes.
+18. En Android se puede tomar una foto; el permiso de cámara se solicita al tocar esa opción y su denegación no bloquea la selección de archivos.
+19. Desde el menú Compartir de Android se puede enviar una imagen, PDF o ZIP a la app y revisar el contenido antes de guardarlo.
+20. Un ZIP con varias facturas produce borradores separados, uno por comprobante, y nunca los guarda sin confirmación.
 
 ## 12. Decisiones tomadas y recomendaciones
 
 1. **Identificación:** habrá inicio de sesión con perfiles locales para saber quién está usando la aplicación. El nombre e identidad visual del producto siguen pendientes; se usará un nombre provisional durante el desarrollo.
 2. **Eliminación:** los gastos irán a una papelera recuperable; la eliminación definitiva requerirá una acción separada.
-3. **Adjuntos:** JPG/JPEG, PNG y PDF, hasta 15 MB por archivo. Para OCR, máximo 10 páginas por documento. Otros tipos comunes podrán guardarse como adjuntos, pero no tendrán OCR inicialmente.
-4. **OCR:** Tesseract 5 con el modelo `spa` de `tessdata_fast` se empaqueta para lectura local sin conexión ni cargos por uso. El parser propio solo propone comercio, fecha y total; se debe medir la precisión con recibos colombianos reales y permitir siempre la revisión manual. [Instalación de Tesseract](https://github.com/tesseract-ocr/tessdoc/blob/main/Installation.md), [modelos de idioma](https://github.com/tesseract-ocr/tessdoc/blob/main/Data-Files.md).
-5. **Respaldo:** copia manual en la primera versión; los recordatorios podrán añadirse después.
-6. **Instalador:** instalación por usuario para evitar permisos de administrador.
+3. **Adjuntos e importación:** JPG/JPEG, PNG y PDF, hasta 15 MB por archivo y 10 páginas por PDF. Android permite compartir archivos individuales o ZIP desde otras aplicaciones. ZIP: máximo recomendado de 25 MB comprimidos, 10 comprobantes y 50 MB extraídos; se filtran tipos no compatibles y se rechazan archivos protegidos o anidados.
+4. **Partidas:** una factura representa un solo gasto; sus líneas se guardan en una tabla de detalle asociada. El importe principal del gasto es el total del comprobante y es el único valor que afecta saldo, gráficos e informes.
+5. **OCR:** Windows usa Tesseract 5 con el modelo `spa`; Android usará ML Kit Text Recognition con modelo latino incluido en la aplicación, para que esté disponible sin descarga inicial. La extracción de comercio, datos fiscales, importes y partidas se implementa en un parser local compartido en Dart. Se necesita validar y mejorar con facturas colombianas reales; el usuario corrige ausencias o baja confianza antes de guardar. [Tesseract](https://github.com/tesseract-ocr/tessdoc/blob/main/Installation.md), [ML Kit Android](https://developers.google.com/ml-kit/vision/text-recognition/v2/android), [idiomas](https://developers.google.com/ml-kit/vision/text-recognition/v2/languages).
+6. **Cámara:** permiso solicitado en contexto al usar la cámara por primera vez, no al instalar. Rechazarlo no bloquea importar imágenes o documentos existentes.
+7. **Respaldo:** copia manual en la primera versión; los recordatorios podrán añadirse después.
+8. **Instalador:** instalación por usuario para evitar permisos de administrador.
 
 El OCR local no necesita claves ni transmite documentos. El instalador debe incluir el motor, el modelo español y los avisos de licencia correspondientes.
 
