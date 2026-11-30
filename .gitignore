@@ -1,4 +1,5 @@
 .tools/flutter/
+.tools/android-sdk/
 .tools/tesseract/
 .tools/downloads/
 dist/

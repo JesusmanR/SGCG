@@ -1,6 +1,6 @@
 # Control de gastos
 
-Aplicación local de escritorio para registrar y revisar gastos. La documentación de producto está en `docs/` y el proyecto Flutter para Windows está en `app/`.
+Aplicación local para registrar y revisar gastos. La documentación de producto está en `docs/` y el proyecto Flutter está en `app/`.
 
 ## Estado actual
 
@@ -23,6 +23,16 @@ app/build/windows/x64/runner/Release/control_gastos.exe
 ```
 
 Los ejecutables y el instalador se generan localmente y no se guardan en Git. Para usar el programa sin instalarlo, extrae el contenido completo de la carpeta `Release` y abre `control_gastos.exe`.
+
+## Android
+
+El APK se compila localmente con Flutter y el SDK de Android:
+
+```powershell
+flutter build apk --release
+```
+
+El resultado queda en `app/build/app/outputs/flutter-apk/app-release.apk`. El OCR local con Tesseract está disponible solo en Windows por ahora.
 
 Para preparar el entorno de desarrollo, instala Tesseract 5 para Windows y ejecuta `scripts/prepare-local-ocr.ps1`. El script copia el motor y sus DLL a `.tools/tesseract`, descarga el modelo español y conserva la licencia. El instalador incluye estos componentes automáticamente. Si no se encuentra el motor, el registro manual sigue disponible.
 
