@@ -105,7 +105,7 @@ class _BackupScreenState extends State<BackupScreen> {
         ? Theme.of(context).colorScheme.error
         : const Color(0xFF38675C);
     return ListView(
-      padding: const EdgeInsets.all(28),
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 16 : 28),
       children: [
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),

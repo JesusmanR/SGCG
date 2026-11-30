@@ -30,7 +30,12 @@ class ControlGastosApp extends StatelessWidget {
           surface: const Color(0xFFF7F8F5),
         ),
         scaffoldBackgroundColor: const Color(0xFFF7F8F5),
-        fontFamily: 'Segoe UI',
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFFF7F8F5),
+          foregroundColor: Color(0xFF23342F),
+          elevation: 0,
+          scrolledUnderElevation: 0,
+        ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: Colors.white,

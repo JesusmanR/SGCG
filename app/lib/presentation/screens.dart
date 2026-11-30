@@ -30,6 +30,21 @@ int? parseMoney(String input) {
 String formatDate(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 
+EdgeInsets _pagePadding(BuildContext context) =>
+    EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 16 : 28);
+
+double _dialogWidth(BuildContext context, double desktopWidth) =>
+    (MediaQuery.sizeOf(context).width - 80)
+        .clamp(220.0, desktopWidth)
+        .toDouble();
+
+double _dialogMaxHeight(BuildContext context) =>
+    (MediaQuery.sizeOf(context).height -
+            MediaQuery.viewInsetsOf(context).bottom -
+            170)
+        .clamp(180.0, 700.0)
+        .toDouble();
+
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({
     super.key,
@@ -116,35 +131,54 @@ class DashboardScreen extends StatelessWidget {
         final maxSpend = leaders.isEmpty ? 1 : leaders.first.value;
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(28),
+          padding: _pagePadding(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Hola, ${profile.name}',
-                          style: Theme.of(context).textTheme.headlineSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          'Este es tu resumen de ${_monthName(now.month)}.',
-                          style: const TextStyle(color: Color(0xFF69746E)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  FilledButton.icon(
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final greeting = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Hola, ${profile.name}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        'Este es tu resumen de ${_monthName(now.month)}.',
+                        style: const TextStyle(color: Color(0xFF69746E)),
+                      ),
+                    ],
+                  );
+                  final addButton = FilledButton.icon(
                     onPressed: onAdd,
                     icon: const Icon(Icons.add),
                     label: const Text('Nuevo gasto'),
-                  ),
-                ],
+                  );
+                  if (constraints.maxWidth < 500) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        greeting,
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: addButton,
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: greeting),
+                      addButton,
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 24),
               LayoutBuilder(
@@ -444,30 +478,44 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(28),
+      padding: _pagePadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: searchController,
-                  onChanged: (value) =>
-                      setState(() => query = value.toLowerCase().trim()),
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
-                    hintText: 'Buscar por nombre',
-                  ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final search = TextField(
+                controller: searchController,
+                onChanged: (value) =>
+                    setState(() => query = value.toLowerCase().trim()),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Buscar por nombre',
                 ),
-              ),
-              const SizedBox(width: 12),
-              OutlinedButton.icon(
+              );
+              final add = OutlinedButton.icon(
                 onPressed: widget.onAdd,
                 icon: const Icon(Icons.add),
                 label: const Text('Nuevo gasto'),
-              ),
-            ],
+              );
+              if (constraints.maxWidth < 480) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    search,
+                    const SizedBox(height: 8),
+                    Align(alignment: Alignment.centerRight, child: add),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: search),
+                  const SizedBox(width: 12),
+                  add,
+                ],
+              );
+            },
           ),
           const SizedBox(height: 18),
           Expanded(
@@ -499,6 +547,80 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                             ? 'Aún no hay gastos. Agrega el primero para comenzar.'
                             : 'No hay gastos que coincidan con la búsqueda.',
                       ),
+                    ),
+                  );
+                }
+                if (MediaQuery.sizeOf(context).width < 600) {
+                  return Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: ListView.separated(
+                      itemCount: items.length,
+                      separatorBuilder: (_, __) =>
+                          const Divider(height: 1, indent: 16, endIndent: 16),
+                      itemBuilder: (context, index) {
+                        final expense = items[index];
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 5,
+                          ),
+                          title: Text(
+                            expense.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${categories[expense.categoryId] ?? 'Archivada'} · ${formatDate(expense.expenseDate)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                if (expense.merchant?.isNotEmpty == true)
+                                  Text(
+                                    expense.merchant!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  formatMoney(expense.amountCents),
+                                  style: const TextStyle(
+                                    color: Color(0xFF38675C),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          trailing: PopupMenuButton<String>(
+                            tooltip: 'Acciones del gasto',
+                            onSelected: (action) {
+                              if (action == 'edit') _editExpense(expense);
+                              if (action == 'trash') {
+                                () async {
+                                  await widget.database.moveToTrash(expense.id);
+                                  widget.onChanged();
+                                }();
+                              }
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                value: 'edit',
+                                child: Text('Editar'),
+                              ),
+                              PopupMenuItem(
+                                value: 'trash',
+                                child: Text('Mover a papelera'),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                   );
                 }
@@ -733,30 +855,44 @@ class _IncomesScreenState extends State<IncomesScreen> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(28),
+      padding: _pagePadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: searchController,
-                  onChanged: (value) =>
-                      setState(() => query = value.toLowerCase().trim()),
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
-                    hintText: 'Buscar ingresos',
-                  ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final search = TextField(
+                controller: searchController,
+                onChanged: (value) =>
+                    setState(() => query = value.toLowerCase().trim()),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Buscar ingresos',
                 ),
-              ),
-              const SizedBox(width: 12),
-              FilledButton.icon(
+              );
+              final add = FilledButton.icon(
                 onPressed: () => _addIncome(),
                 icon: const Icon(Icons.add),
                 label: const Text('Nuevo ingreso'),
-              ),
-            ],
+              );
+              if (constraints.maxWidth < 480) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    search,
+                    const SizedBox(height: 8),
+                    Align(alignment: Alignment.centerRight, child: add),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: search),
+                  const SizedBox(width: 12),
+                  add,
+                ],
+              );
+            },
           ),
           const SizedBox(height: 16),
           Expanded(
@@ -809,6 +945,72 @@ class _IncomesScreenState extends State<IncomesScreen> {
                           ),
                           itemBuilder: (context, index) {
                             final income = incomes[index];
+                            if (MediaQuery.sizeOf(context).width < 600) {
+                              return ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 5,
+                                ),
+                                leading: const CircleAvatar(
+                                  backgroundColor: Color(0xFFE7F1EC),
+                                  child: Icon(
+                                    Icons.savings_outlined,
+                                    color: Color(0xFF38675C),
+                                  ),
+                                ),
+                                title: Text(
+                                  income.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${formatDate(income.incomeDate)}${income.source?.isNotEmpty == true ? ' · ${income.source}' : ''}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        formatMoney(income.amountCents),
+                                        style: const TextStyle(
+                                          color: Color(0xFF38675C),
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                trailing: PopupMenuButton<String>(
+                                  tooltip: 'Acciones del ingreso',
+                                  onSelected: (action) {
+                                    if (action == 'edit') _addIncome(income);
+                                    if (action == 'trash') {
+                                      () async {
+                                        await widget.database.moveIncomeToTrash(
+                                          income.id,
+                                        );
+                                        widget.onChanged();
+                                      }();
+                                    }
+                                  },
+                                  itemBuilder: (_) => const [
+                                    PopupMenuItem(
+                                      value: 'edit',
+                                      child: Text('Editar'),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'trash',
+                                      child: Text('Mover a papelera'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }
                             return ListTile(
                               leading: const CircleAvatar(
                                 backgroundColor: Color(0xFFE7F1EC),
@@ -957,77 +1159,82 @@ class _IncomeFormDialogState extends State<IncomeFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       title: Text(widget.income == null ? 'Nuevo ingreso' : 'Editar ingreso'),
       content: SizedBox(
-        width: 500,
-        child: Form(
-          key: formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: nameController,
-                  autofocus: true,
-                  maxLength: 100,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre *',
-                    hintText: 'Ej. Salario de noviembre',
-                  ),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Escribe un nombre.'
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: amountController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Valor *',
-                    prefixText: 'COP  ',
-                    hintText: '2.500.000',
-                  ),
-                  validator: (value) => parseMoney(value ?? '') == null
-                      ? 'Escribe un valor mayor que cero.'
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                InkWell(
-                  onTap: () async {
-                    final selected = await showDatePicker(
-                      context: context,
-                      initialDate: incomeDate,
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime.now().add(const Duration(days: 1)),
-                      locale: const Locale('es', 'CO'),
-                    );
-                    if (selected != null) setState(() => incomeDate = selected);
-                  },
-                  child: InputDecorator(
+        width: _dialogWidth(context, 500),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: _dialogMaxHeight(context)),
+          child: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: nameController,
+                    autofocus: true,
+                    maxLength: 100,
                     decoration: const InputDecoration(
-                      labelText: 'Fecha *',
-                      suffixIcon: Icon(Icons.calendar_month_outlined),
+                      labelText: 'Nombre *',
+                      hintText: 'Ej. Salario de noviembre',
                     ),
-                    child: Text(formatDate(incomeDate)),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Escribe un nombre.'
+                        : null,
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: sourceController,
-                  decoration: const InputDecoration(
-                    labelText: 'Origen',
-                    hintText: 'Salario, venta, devolución…',
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: amountController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Valor *',
+                      prefixText: 'COP  ',
+                      hintText: '2.500.000',
+                    ),
+                    validator: (value) => parseMoney(value ?? '') == null
+                        ? 'Escribe un valor mayor que cero.'
+                        : null,
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: notesController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Nota'),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  InkWell(
+                    onTap: () async {
+                      final selected = await showDatePicker(
+                        context: context,
+                        initialDate: incomeDate,
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime.now().add(const Duration(days: 1)),
+                        locale: const Locale('es', 'CO'),
+                      );
+                      if (selected != null)
+                        setState(() => incomeDate = selected);
+                    },
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: 'Fecha *',
+                        suffixIcon: Icon(Icons.calendar_month_outlined),
+                      ),
+                      child: Text(formatDate(incomeDate)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: sourceController,
+                    decoration: const InputDecoration(
+                      labelText: 'Origen',
+                      hintText: 'Salario, venta, devolución…',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: notesController,
+                    maxLines: 2,
+                    decoration: const InputDecoration(labelText: 'Nota'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1261,198 +1468,204 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       title: Text(widget.expense == null ? 'Nuevo gasto' : 'Editar gasto'),
       content: SizedBox(
-        width: 550,
-        child: Form(
-          key: formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: nameController,
-                  autofocus: true,
-                  maxLength: 100,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre *',
-                    hintText: 'Ej. Compra semanal',
-                  ),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Escribe un nombre.'
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: amountController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Valor *',
-                    prefixText: 'COP  ',
-                    hintText: '25.000',
-                  ),
-                  validator: (value) => parseMoney(value ?? '') == null
-                      ? 'Escribe un valor mayor que cero.'
-                      : null,
-                ),
-                const SizedBox(height: 12),
-                FutureBuilder<List<ExpenseCategory>>(
-                  future: categoriesFuture,
-                  builder: (context, snapshot) {
-                    final categories =
-                        snapshot.data ?? const <ExpenseCategory>[];
-                    return DropdownButtonFormField<String>(
-                      value: categoryId,
-                      decoration: const InputDecoration(
-                        labelText: 'Categoría *',
-                      ),
-                      items: categories
-                          .map(
-                            (category) => DropdownMenuItem(
-                              value: category.id,
-                              child: Text(category.name),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: snapshot.hasData
-                          ? (value) => setState(() => categoryId = value)
-                          : null,
-                      validator: (value) =>
-                          value == null ? 'Elige una categoría.' : null,
-                    );
-                  },
-                ),
-                const SizedBox(height: 12),
-                InkWell(
-                  onTap: () async {
-                    final selected = await showDatePicker(
-                      context: context,
-                      initialDate: expenseDate,
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime.now().add(const Duration(days: 1)),
-                      locale: const Locale('es', 'CO'),
-                    );
-                    if (selected != null)
-                      setState(() => expenseDate = selected);
-                  },
-                  child: InputDecorator(
+        width: _dialogWidth(context, 550),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: _dialogMaxHeight(context)),
+          child: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: nameController,
+                    autofocus: true,
+                    maxLength: 100,
                     decoration: const InputDecoration(
-                      labelText: 'Fecha *',
-                      suffixIcon: Icon(Icons.calendar_month_outlined),
+                      labelText: 'Nombre *',
+                      hintText: 'Ej. Compra semanal',
                     ),
-                    child: Text(formatDate(expenseDate)),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Escribe un nombre.'
+                        : null,
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: paymentController,
-                  decoration: const InputDecoration(
-                    labelText: 'Método de pago',
-                    hintText: 'Efectivo, débito, crédito…',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: merchantController,
-                  decoration: const InputDecoration(
-                    labelText: 'Comercio o beneficiario',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: noteController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Nota'),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _pickAttachment,
-                      icon: const Icon(Icons.attach_file),
-                      label: const Text('Adjuntar archivo'),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: amountController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        pendingAttachment?.name ??
-                            'JPG, PNG, PDF o DOCX · hasta 15 MB',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                    decoration: const InputDecoration(
+                      labelText: 'Valor *',
+                      prefixText: 'COP  ',
+                      hintText: '25.000',
                     ),
-                  ],
-                ),
-                if (pendingAttachment != null &&
-                    const ['jpg', 'jpeg', 'png', 'pdf'].contains(
-                      pendingAttachment!.name.split('.').last.toLowerCase(),
-                    )) ...[
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
-                      onPressed: analyzingReceipt ? null : _analyzeReceipt,
-                      icon: analyzingReceipt
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.document_scanner_outlined),
-                      label: Text(
-                        analyzingReceipt
-                            ? 'Leyendo comprobante…'
-                            : 'Leer datos en el dispositivo',
-                      ),
-                    ),
+                    validator: (value) => parseMoney(value ?? '') == null
+                        ? 'Escribe un valor mayor que cero.'
+                        : null,
                   ),
-                ],
-                if (ocrNotice != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        ocrConfidence == null
-                            ? ocrNotice!
-                            : '$ocrNotice (confianza ${(ocrConfidence! * 100).round()} %)',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                  ),
-                if (widget.expense != null)
-                  FutureBuilder<List<ExpenseAttachment>>(
-                    future: attachmentsFuture,
+                  const SizedBox(height: 12),
+                  FutureBuilder<List<ExpenseCategory>>(
+                    future: categoriesFuture,
                     builder: (context, snapshot) {
-                      if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                        return const SizedBox.shrink();
-                      }
-                      return Column(
-                        children: [
-                          for (final attachment in snapshot.data!)
-                            ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(
-                                Icons.insert_drive_file_outlined,
+                      final categories =
+                          snapshot.data ?? const <ExpenseCategory>[];
+                      return DropdownButtonFormField<String>(
+                        value: categoryId,
+                        decoration: const InputDecoration(
+                          labelText: 'Categoría *',
+                        ),
+                        items: categories
+                            .map(
+                              (category) => DropdownMenuItem(
+                                value: category.id,
+                                child: Text(category.name),
                               ),
-                              title: Text(
-                                attachment.originalName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                '${(attachment.sizeBytes / 1024 / 1024).toStringAsFixed(1)} MB',
-                              ),
-                            ),
-                        ],
+                            )
+                            .toList(),
+                        onChanged: snapshot.hasData
+                            ? (value) => setState(() => categoryId = value)
+                            : null,
+                        validator: (value) =>
+                            value == null ? 'Elige una categoría.' : null,
                       );
                     },
                   ),
-              ],
+                  const SizedBox(height: 12),
+                  InkWell(
+                    onTap: () async {
+                      final selected = await showDatePicker(
+                        context: context,
+                        initialDate: expenseDate,
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime.now().add(const Duration(days: 1)),
+                        locale: const Locale('es', 'CO'),
+                      );
+                      if (selected != null)
+                        setState(() => expenseDate = selected);
+                    },
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: 'Fecha *',
+                        suffixIcon: Icon(Icons.calendar_month_outlined),
+                      ),
+                      child: Text(formatDate(expenseDate)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: paymentController,
+                    decoration: const InputDecoration(
+                      labelText: 'Método de pago',
+                      hintText: 'Efectivo, débito, crédito…',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: merchantController,
+                    decoration: const InputDecoration(
+                      labelText: 'Comercio o beneficiario',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: noteController,
+                    maxLines: 2,
+                    decoration: const InputDecoration(labelText: 'Nota'),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _pickAttachment,
+                        icon: const Icon(Icons.attach_file),
+                        label: const Text('Adjuntar archivo'),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          pendingAttachment?.name ??
+                              'JPG, PNG, PDF o DOCX · hasta 15 MB',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (pendingAttachment != null &&
+                      const ['jpg', 'jpeg', 'png', 'pdf'].contains(
+                        pendingAttachment!.name.split('.').last.toLowerCase(),
+                      )) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: analyzingReceipt ? null : _analyzeReceipt,
+                        icon: analyzingReceipt
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.document_scanner_outlined),
+                        label: Text(
+                          analyzingReceipt
+                              ? 'Leyendo comprobante…'
+                              : 'Leer datos en el dispositivo',
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (ocrNotice != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          ocrConfidence == null
+                              ? ocrNotice!
+                              : '$ocrNotice (confianza ${(ocrConfidence! * 100).round()} %)',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    ),
+                  if (widget.expense != null)
+                    FutureBuilder<List<ExpenseAttachment>>(
+                      future: attachmentsFuture,
+                      builder: (context, snapshot) {
+                        if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                          return const SizedBox.shrink();
+                        }
+                        return Column(
+                          children: [
+                            for (final attachment in snapshot.data!)
+                              ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                leading: const Icon(
+                                  Icons.insert_drive_file_outlined,
+                                ),
+                                title: Text(
+                                  attachment.originalName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  '${(attachment.sizeBytes / 1024 / 1024).toStringAsFixed(1)} MB',
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1530,7 +1743,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(28),
+    padding: _pagePadding(context),
     child: FutureBuilder<List<ExpenseCategory>>(
       key: ValueKey(widget.refreshToken),
       future: widget.database.allCategoriesFor(widget.profile.id),
@@ -1541,17 +1754,33 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                const Expanded(
-                  child: Text('Organiza tus gastos con categorías propias.'),
-                ),
-                FilledButton.icon(
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final description = const Text(
+                  'Organiza tus gastos con categorías propias.',
+                );
+                final add = FilledButton.icon(
                   onPressed: _addCategory,
                   icon: const Icon(Icons.add),
                   label: const Text('Nueva categoría'),
-                ),
-              ],
+                );
+                if (constraints.maxWidth < 520) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      description,
+                      const SizedBox(height: 8),
+                      Align(alignment: Alignment.centerRight, child: add),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: description),
+                    add,
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 18),
             Expanded(
@@ -1614,7 +1843,7 @@ class TrashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(28),
+    padding: _pagePadding(context),
     child: FutureBuilder<_TrashData>(
       key: ValueKey(refreshToken),
       future: _load(),
@@ -1646,32 +1875,63 @@ class TrashScreen extends StatelessWidget {
                     subtitle: Text(
                       '${formatDate(income.incomeDate)} · ${formatMoney(income.amountCents)}',
                     ),
-                    trailing: Wrap(
-                      spacing: 6,
-                      children: [
-                        TextButton.icon(
-                          onPressed: () async {
-                            await database.restoreIncome(income.id);
-                            onChanged();
-                          },
-                          icon: const Icon(Icons.restore),
-                          label: const Text('Restaurar'),
-                        ),
-                        IconButton(
-                          tooltip: 'Eliminar definitivamente',
-                          onPressed: () async {
-                            if (await _confirmPermanentDelete(
-                              context,
-                              income.name,
-                            )) {
-                              await database.permanentlyDeleteIncome(income.id);
-                              onChanged();
-                            }
-                          },
-                          icon: const Icon(Icons.delete_forever_outlined),
-                        ),
-                      ],
-                    ),
+                    trailing: MediaQuery.sizeOf(context).width < 600
+                        ? PopupMenuButton<String>(
+                            tooltip: 'Acciones del ingreso',
+                            onSelected: (action) async {
+                              if (action == 'restore') {
+                                await database.restoreIncome(income.id);
+                                onChanged();
+                              } else if (action == 'delete' &&
+                                  await _confirmPermanentDelete(
+                                    context,
+                                    income.name,
+                                  )) {
+                                await database.permanentlyDeleteIncome(
+                                  income.id,
+                                );
+                                onChanged();
+                              }
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                value: 'restore',
+                                child: Text('Restaurar'),
+                              ),
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text('Eliminar definitivamente'),
+                              ),
+                            ],
+                          )
+                        : Wrap(
+                            spacing: 6,
+                            children: [
+                              TextButton.icon(
+                                onPressed: () async {
+                                  await database.restoreIncome(income.id);
+                                  onChanged();
+                                },
+                                icon: const Icon(Icons.restore),
+                                label: const Text('Restaurar'),
+                              ),
+                              IconButton(
+                                tooltip: 'Eliminar definitivamente',
+                                onPressed: () async {
+                                  if (await _confirmPermanentDelete(
+                                    context,
+                                    income.name,
+                                  )) {
+                                    await database.permanentlyDeleteIncome(
+                                      income.id,
+                                    );
+                                    onChanged();
+                                  }
+                                },
+                                icon: const Icon(Icons.delete_forever_outlined),
+                              ),
+                            ],
+                          ),
                   ),
               ],
               if (data.expenses.isNotEmpty) ...[
@@ -1688,40 +1948,77 @@ class TrashScreen extends StatelessWidget {
                     subtitle: Text(
                       '${formatDate(expense.expenseDate)} · ${formatMoney(expense.amountCents)}',
                     ),
-                    trailing: Wrap(
-                      spacing: 6,
-                      children: [
-                        TextButton.icon(
-                          onPressed: () async {
-                            await database.restoreExpense(expense.id);
-                            onChanged();
-                          },
-                          icon: const Icon(Icons.restore),
-                          label: const Text('Restaurar'),
-                        ),
-                        IconButton(
-                          tooltip: 'Eliminar definitivamente',
-                          onPressed: () async {
-                            if (await _confirmPermanentDelete(
-                              context,
-                              expense.name,
-                            )) {
-                              final storage = AttachmentStorage();
-                              final attachments = await database
-                                  .attachmentsForExpense(expense.id);
-                              for (final attachment in attachments) {
-                                await storage.delete(attachment.relativePath);
+                    trailing: MediaQuery.sizeOf(context).width < 600
+                        ? PopupMenuButton<String>(
+                            tooltip: 'Acciones del gasto',
+                            onSelected: (action) async {
+                              if (action == 'restore') {
+                                await database.restoreExpense(expense.id);
+                                onChanged();
+                              } else if (action == 'delete' &&
+                                  await _confirmPermanentDelete(
+                                    context,
+                                    expense.name,
+                                  )) {
+                                final storage = AttachmentStorage();
+                                final attachments = await database
+                                    .attachmentsForExpense(expense.id);
+                                for (final attachment in attachments) {
+                                  await storage.delete(attachment.relativePath);
+                                }
+                                await database.permanentlyDeleteExpense(
+                                  expense.id,
+                                );
+                                onChanged();
                               }
-                              await database.permanentlyDeleteExpense(
-                                expense.id,
-                              );
-                              onChanged();
-                            }
-                          },
-                          icon: const Icon(Icons.delete_forever_outlined),
-                        ),
-                      ],
-                    ),
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                value: 'restore',
+                                child: Text('Restaurar'),
+                              ),
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text('Eliminar definitivamente'),
+                              ),
+                            ],
+                          )
+                        : Wrap(
+                            spacing: 6,
+                            children: [
+                              TextButton.icon(
+                                onPressed: () async {
+                                  await database.restoreExpense(expense.id);
+                                  onChanged();
+                                },
+                                icon: const Icon(Icons.restore),
+                                label: const Text('Restaurar'),
+                              ),
+                              IconButton(
+                                tooltip: 'Eliminar definitivamente',
+                                onPressed: () async {
+                                  if (await _confirmPermanentDelete(
+                                    context,
+                                    expense.name,
+                                  )) {
+                                    final storage = AttachmentStorage();
+                                    final attachments = await database
+                                        .attachmentsForExpense(expense.id);
+                                    for (final attachment in attachments) {
+                                      await storage.delete(
+                                        attachment.relativePath,
+                                      );
+                                    }
+                                    await database.permanentlyDeleteExpense(
+                                      expense.id,
+                                    );
+                                    onChanged();
+                                  }
+                                },
+                                icon: const Icon(Icons.delete_forever_outlined),
+                              ),
+                            ],
+                          ),
                   ),
               ],
             ],
@@ -1933,7 +2230,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(28),
+      padding: _pagePadding(context),
       child: FutureBuilder<_ReportData>(
         key: ValueKey(
           '$period-${selectedDate.toIso8601String()}-${customRange?.start}-${customRange?.end}-$categoryFilter-$paymentFilter',
@@ -1964,140 +2261,234 @@ class _ReportsScreenState extends State<ReportsScreen> {
           }
           final byCategory = sums.entries.toList()
             ..sort((a, b) => b.value.compareTo(a.value));
+          final isCompact = MediaQuery.sizeOf(context).width < 600;
+          String periodName(_ReportPeriod value) => switch (value) {
+            _ReportPeriod.day => 'Diario',
+            _ReportPeriod.week => 'Semanal',
+            _ReportPeriod.month => 'Mensual',
+            _ReportPeriod.year => 'Anual',
+            _ReportPeriod.custom => 'Personalizado',
+          };
+          final periodControls = isCompact
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    DropdownButtonFormField<_ReportPeriod>(
+                      isExpanded: true,
+                      value: period,
+                      decoration: const InputDecoration(labelText: 'Periodo'),
+                      items: _ReportPeriod.values
+                          .map(
+                            (value) => DropdownMenuItem(
+                              value: value,
+                              child: Text(periodName(value)),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) async {
+                        if (value == null) return;
+                        setState(() => period = value);
+                        if (value == _ReportPeriod.custom) await _chooseDate();
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _chooseDate,
+                      icon: const Icon(Icons.calendar_month_outlined),
+                      label: Text(rangeLabel),
+                    ),
+                  ],
+                )
+              : Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final item in _ReportPeriod.values)
+                      ChoiceChip(
+                        label: Text(periodName(item)),
+                        selected: period == item,
+                        onSelected: (_) async {
+                          setState(() => period = item);
+                          if (item == _ReportPeriod.custom) await _chooseDate();
+                        },
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: _chooseDate,
+                      icon: const Icon(Icons.calendar_month_outlined),
+                      label: Text(rangeLabel),
+                    ),
+                  ],
+                );
+          final filterControls = Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              SizedBox(
+                width: 220,
+                child: DropdownButtonFormField<String?>(
+                  isExpanded: true,
+                  value: categoryFilter,
+                  decoration: const InputDecoration(labelText: 'Categoría'),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Todas'),
+                    ),
+                    ...data.categories
+                        .where((c) => !c.archived)
+                        .map(
+                          (c) => DropdownMenuItem<String?>(
+                            value: c.id,
+                            child: Text(
+                              c.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                  ],
+                  onChanged: (value) => setState(() => categoryFilter = value),
+                ),
+              ),
+              SizedBox(
+                width: 220,
+                child: DropdownButtonFormField<String?>(
+                  isExpanded: true,
+                  value: paymentFilter,
+                  decoration: const InputDecoration(
+                    labelText: 'Método de pago',
+                  ),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Todos'),
+                    ),
+                    ...payments.map(
+                      (value) => DropdownMenuItem<String?>(
+                        value: value,
+                        child: Text(
+                          value,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
+                  onChanged: (value) => setState(() => paymentFilter = value),
+                ),
+              ),
+            ],
+          );
+          Widget summaryLine(String label, int value, {bool strong = false}) =>
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(label)),
+                    Text(
+                      formatMoney(value),
+                      style: TextStyle(
+                        color: strong ? const Color(0xFF38675C) : null,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+          final metrics = isCompact
+              ? Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Column(
+                      children: [
+                        summaryLine('Ingresos', data.incomeCents),
+                        const Divider(height: 1),
+                        summaryLine('Gastos', data.totalCents),
+                        const Divider(height: 1),
+                        summaryLine(
+                          'Saldo neto',
+                          data.incomeCents - data.totalCents,
+                          strong: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    SizedBox(
+                      width: 245,
+                      child: _MetricCard(
+                        title: 'Ingresos del periodo',
+                        value: formatMoney(data.incomeCents),
+                        icon: Icons.savings_outlined,
+                        tint: const Color(0xFFE7F1EC),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 245,
+                      child: _MetricCard(
+                        title: 'Gastos del periodo',
+                        value: formatMoney(data.totalCents),
+                        icon: Icons.receipt_long_outlined,
+                        tint: const Color(0xFFEAF0F6),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 245,
+                      child: _MetricCard(
+                        title: 'Saldo neto del periodo',
+                        value: formatMoney(data.incomeCents - data.totalCents),
+                        icon: Icons.account_balance_wallet_outlined,
+                        tint: const Color(0xFFF4EEE3),
+                      ),
+                    ),
+                  ],
+                );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              periodControls,
+              const SizedBox(height: 8),
+              if (isCompact)
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(bottom: 8),
+                  title: const Text('Filtros'),
+                  subtitle: Text(
+                    categoryFilter == null && paymentFilter == null
+                        ? 'Todas las categorías y formas de pago'
+                        : 'Filtros aplicados al informe',
+                  ),
+                  children: [filterControls],
+                )
+              else
+                filterControls,
+              const SizedBox(height: 8),
+              metrics,
+              const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  for (final item in _ReportPeriod.values)
-                    ChoiceChip(
-                      label: Text(switch (item) {
-                        _ReportPeriod.day => 'Diario',
-                        _ReportPeriod.week => 'Semanal',
-                        _ReportPeriod.month => 'Mensual',
-                        _ReportPeriod.year => 'Anual',
-                        _ReportPeriod.custom => 'Personalizado',
-                      }),
-                      selected: period == item,
-                      onSelected: (_) async {
-                        setState(() => period = item);
-                        if (item == _ReportPeriod.custom) await _chooseDate();
-                      },
-                    ),
-                  OutlinedButton.icon(
-                    onPressed: _chooseDate,
-                    icon: const Icon(Icons.calendar_month_outlined),
-                    label: Text(rangeLabel),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  SizedBox(
-                    width: 220,
-                    child: DropdownButtonFormField<String?>(
-                      value: categoryFilter,
-                      decoration: const InputDecoration(labelText: 'Categoría'),
-                      items: [
-                        const DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text('Todas'),
-                        ),
-                        ...data.categories
-                            .where((c) => !c.archived)
-                            .map(
-                              (c) => DropdownMenuItem<String?>(
-                                value: c.id,
-                                child: Text(c.name),
-                              ),
-                            ),
-                      ],
-                      onChanged: (value) =>
-                          setState(() => categoryFilter = value),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 220,
-                    child: DropdownButtonFormField<String?>(
-                      value: paymentFilter,
-                      decoration: const InputDecoration(
-                        labelText: 'Método de pago',
-                      ),
-                      items: [
-                        const DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text('Todos'),
-                        ),
-                        ...payments.map(
-                          (value) => DropdownMenuItem<String?>(
-                            value: value,
-                            child: Text(value),
-                          ),
-                        ),
-                      ],
-                      onChanged: (value) =>
-                          setState(() => paymentFilter = value),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  SizedBox(
-                    width: 245,
-                    child: _MetricCard(
-                      title: 'Ingresos del periodo',
-                      value: formatMoney(data.incomeCents),
-                      icon: Icons.savings_outlined,
-                      tint: const Color(0xFFE7F1EC),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 245,
-                    child: _MetricCard(
-                      title: 'Gastos del periodo',
-                      value: formatMoney(data.totalCents),
-                      icon: Icons.receipt_long_outlined,
-                      tint: const Color(0xFFEAF0F6),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 245,
-                    child: _MetricCard(
-                      title: 'Saldo neto del periodo',
-                      value: formatMoney(data.incomeCents - data.totalCents),
-                      icon: Icons.account_balance_wallet_outlined,
-                      tint: const Color(0xFFF4EEE3),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
                   const Text('Exportar:'),
-                  const SizedBox(width: 8),
                   OutlinedButton.icon(
                     onPressed: () => _export('PDF', data, names),
                     icon: const Icon(Icons.picture_as_pdf_outlined),
                     label: const Text('PDF'),
                   ),
-                  const SizedBox(width: 8),
                   OutlinedButton.icon(
                     onPressed: () => _export('CSV', data, names),
                     icon: const Icon(Icons.table_rows_outlined),
                     label: const Text('CSV'),
                   ),
-                  const SizedBox(width: 8),
                   FilledButton.tonalIcon(
                     onPressed: () => _export('Excel', data, names),
                     icon: const Icon(Icons.grid_on),
