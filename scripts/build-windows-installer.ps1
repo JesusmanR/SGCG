@@ -7,6 +7,12 @@ $releaseDirectory = Join-Path $appDirectory 'build\windows\x64\runner\Release'
 $ocrSourceDirectory = Join-Path $projectRoot '.tools\tesseract'
 $ocrReleaseDirectory = Join-Path $releaseDirectory 'ocr'
 $installerOutput = Join-Path $projectRoot 'dist\installer'
+$pubspecPath = Join-Path $appDirectory 'pubspec.yaml'
+$versionLine = Select-String -Path $pubspecPath -Pattern '^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$' | Select-Object -First 1
+if ($null -eq $versionLine) {
+    throw 'No se pudo leer la versión de app/pubspec.yaml.'
+}
+$appVersion = $versionLine.Matches[0].Groups[1].Value
 
 $flutter = Get-Command flutter -ErrorAction SilentlyContinue
 if ($null -eq $flutter) {
@@ -76,7 +82,7 @@ New-Item -ItemType Directory -Path $releaseLicenseDirectory -Force | Out-Null
 Copy-Item -Path (Join-Path $licenseSourceDirectory '*') -Destination $releaseLicenseDirectory -Force
 
 New-Item -ItemType Directory -Path $installerOutput -Force | Out-Null
-& $compilerPath $scriptPath "-O$installerOutput"
+& $compilerPath $scriptPath "-O$installerOutput" "/DAppVersion=$appVersion"
 if ($LASTEXITCODE -ne 0) { throw 'Falló la creación del instalador.' }
 
 Get-ChildItem -LiteralPath $installerOutput -Filter '*.exe' |

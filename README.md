@@ -52,13 +52,16 @@ Con Inno Setup 7 instalado, desde la carpeta raíz del proyecto ejecuta:
 .\scripts\build-windows-installer.ps1
 ```
 
-El instalador se genera en `dist/installer/Control-de-gastos-Setup-1.0.0.exe`. Se instala en el perfil de Windows, crea un acceso directo opcional en el escritorio y conserva los datos personales al desinstalar.
+El nombre del instalador incluye la versión declarada en `app/pubspec.yaml` (actualmente `Control-de-gastos-Setup-1.0.1.exe`). Se instala en el perfil de Windows, crea un acceso directo opcional en el escritorio y conserva los datos personales al desinstalar.
 
 ## Documentos del proyecto
 
 - `docs/especificacion-funcional-v0.2.md`: alcance y criterios funcionales.
 - `docs/arquitectura-tecnica-v0.1.md`: arquitectura propuesta y decisiones técnicas.
 - `docs/diseno-de-pantallas-v0.1.md`: navegación y pantallas iniciales.
+- `docs/versionado.md`: política de versiones y actualización de versión antes de cada cambio de app.
+
+Antes de confirmar una modificación de la aplicación, incrementa la versión y el build con `.\scripts\bump-version.ps1`. GitHub Actions rechazará cambios en `app/` si no se incrementan ambos valores.
 
 ## Decisiones provisionales
 

@@ -1,4 +1,6 @@
-#define AppVersion "1.0.0"
+#ifndef AppVersion
+  #define AppVersion "1.0.1"
+#endif
 #define ProductName "Control de gastos"
 
 [Setup]
@@ -22,7 +24,7 @@ SolidCompression=yes
 CloseApplications=yes
 RestartApplications=no
 Uninstallable=yes
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion={#AppVersion}.0
 VersionInfoProductName={#ProductName}
 VersionInfoProductVersion={#AppVersion}
 

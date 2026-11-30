@@ -1,0 +1,66 @@
+name: Verificar versión de la app
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'app/**'
+      - '.github/workflows/app-version.yml'
+  pull_request:
+    branches: ['**']
+    paths:
+      - 'app/**'
+      - '.github/workflows/app-version.yml'
+
+jobs:
+  require-version-bump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar historial
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Comprobar incremento de versión
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          node <<'NODE'
+          const { execFileSync } = require('node:child_process');
+          const event = process.env.EVENT_NAME;
+          const base = event === 'pull_request' ? process.env.BASE_SHA : process.env.BEFORE_SHA;
+          const head = process.env.HEAD_SHA;
+          if (!base || /^0+$/.test(base)) {
+            console.log('No hay una versión anterior que comparar.');
+            process.exit(0);
+          }
+          const changed = execFileSync('git', ['diff', '--name-only', base, head], { encoding: 'utf8' })
+            .split(/\r?\n/).filter(Boolean);
+          const appChanged = changed.some(path => path.startsWith('app/'));
+          if (!appChanged) {
+            console.log('No cambiaron archivos de la aplicación.');
+            process.exit(0);
+          }
+          if (!changed.includes('app/pubspec.yaml')) {
+            console.error('Cambió app/ sin modificar app/pubspec.yaml. Ejecuta scripts/bump-version.ps1.');
+            process.exit(1);
+          }
+          function readVersion(ref) {
+            const yaml = execFileSync('git', ['show', `${ref}:app/pubspec.yaml`], { encoding: 'utf8' });
+            const match = yaml.match(/^version:\s*(\d+)\.(\d+)\.(\d+)\+(\d+)\s*$/m);
+            if (!match) throw new Error(`Versión no válida en ${ref}:app/pubspec.yaml`);
+            return { name: match.slice(1, 4).map(Number), build: Number(match[4]) };
+          }
+          const oldVersion = readVersion(base);
+          const newVersion = readVersion(head);
+          const order = newVersion.name.findIndex((value, i) => value !== oldVersion.name[i]);
+          const nameIncreased = order >= 0 && newVersion.name[order] > oldVersion.name[order];
+          if (!nameIncreased || newVersion.build <= oldVersion.build) {
+            console.error('La app cambió, pero MAJOR.MINOR.PATCH y BUILD no aumentaron.');
+            process.exit(1);
+          }
+          console.log(`Versión válida: ${newVersion.name.join('.')}+${newVersion.build}`);
+          NODE
