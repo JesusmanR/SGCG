@@ -52,7 +52,7 @@ Con Inno Setup 7 instalado, desde la carpeta raíz del proyecto ejecuta:
 .\scripts\build-windows-installer.ps1
 ```
 
-El nombre del instalador incluye la versión declarada en `app/pubspec.yaml` (actualmente `Control-de-gastos-Setup-1.0.1.exe`). Se instala en el perfil de Windows, crea un acceso directo opcional en el escritorio y conserva los datos personales al desinstalar.
+El nombre del instalador incluye la versión declarada en `app/pubspec.yaml` (actualmente `Control-de-gastos-Setup-1.0.2.exe`). Se instala en el perfil de Windows, crea un acceso directo opcional en el escritorio y conserva los datos personales al desinstalar.
 
 ## Documentos del proyecto
 
