@@ -9,6 +9,9 @@ import io.flutter.plugin.common.MethodChannel
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.text.PDFTextStripper
 import java.io.File
 
 class MainActivity : FlutterActivity() {
@@ -21,9 +24,33 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        PDFBoxResourceLoader.init(applicationContext)
         pendingSharedFiles = copySharedFiles(intent)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
+                if (call.method == "extractPdfText") {
+                    val pdfPath = call.argument<String>("path")
+                    if (pdfPath.isNullOrBlank() || !File(pdfPath).isFile) {
+                        result.error("PDF_NOT_FOUND", "No se encontró el PDF.", null)
+                    } else {
+                        Thread {
+                            try {
+                                val text = PDDocument.load(File(pdfPath)).use { document ->
+                                    if (document.numberOfPages > 10) {
+                                        throw IllegalArgumentException("El PDF supera las 10 páginas.")
+                                    }
+                                    PDFTextStripper().getText(document)
+                                }
+                                runOnUiThread { result.success(text) }
+                            } catch (error: Exception) {
+                                runOnUiThread {
+                                    result.error("PDF_TEXT_FAILED", "No se pudo extraer el texto interno del PDF.", error.message)
+                                }
+                            }
+                        }.start()
+                    }
+                    return@setMethodCallHandler
+                }
                 if (call.method != "recognizeImage") {
                     result.notImplemented()
                     return@setMethodCallHandler

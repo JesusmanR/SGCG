@@ -4,7 +4,7 @@ Aplicación local para registrar y revisar gastos. La documentación de producto
 
 ## Estado actual
 
-La versión en desarrollo incluye perfiles locales con clave, ingresos y gastos, categorías personalizables, adjuntos locales, resumen de saldo, papelera recuperable y reportes exportables a PDF, CSV y Excel. El OCR local usa Tesseract en Windows y ML Kit en Android; propone comercio, fecha, total y artículos legibles para revisión. Android permite tomar fotos, elegir documentos y recibir archivos compartidos, incluidos ZIP con fotos/PDF.
+La versión en desarrollo incluye perfiles locales con clave, ingresos y gastos, categorías personalizables, adjuntos locales, resumen de saldo, papelera recuperable y reportes exportables a PDF, CSV y Excel. En Android, intenta extraer directamente el texto de PDFs digitales y usa ML Kit local para imágenes y PDFs escaneados. En Windows usa Tesseract. Android permite tomar fotos, elegir documentos y recibir archivos compartidos, incluidos ZIP con fotos/PDF.
 
 Los datos se guardan localmente en SQLite. El OCR no requiere conexión ni envía documentos a internet. El archivo de respaldo incluye datos, verificadores de clave y adjuntos, y no está cifrado; se debe guardar de forma privada.
 

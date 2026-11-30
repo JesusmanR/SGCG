@@ -75,6 +75,18 @@ class ReceiptOcrService {
   }
 
   Future<String> _recognizePdf(_TesseractRuntime? runtime, XFile file) async {
+    if (Platform.isAndroid) {
+      try {
+        final embeddedText = await _androidChannel
+            .invokeMethod<String>('extractPdfText', {'path': file.path})
+            .timeout(const Duration(seconds: 30));
+        if (embeddedText != null && embeddedText.trim().length >= 20) {
+          return embeddedText;
+        }
+      } on Exception {
+        // Scanned PDFs have no text layer; continue with local image OCR.
+      }
+    }
     PdfDocument? document;
     final temporaryImages = <File>[];
     try {

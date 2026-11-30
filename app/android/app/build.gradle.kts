@@ -7,6 +7,8 @@ plugins {
 dependencies {
     // Bundled local model: receipt OCR works without an initial download.
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Read embedded text from generated PDFs before rasterizing them for OCR.
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 }
 
 android {
