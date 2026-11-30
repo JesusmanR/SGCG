@@ -846,6 +846,29 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _subtotalCentsMeta = const VerificationMeta(
+    'subtotalCents',
+  );
+  @override
+  late final GeneratedColumn<int> subtotalCents = GeneratedColumn<int>(
+    'subtotal_cents',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _taxCentsMeta = const VerificationMeta(
+    'taxCents',
+  );
+  @override
+  late final GeneratedColumn<int> taxCents = GeneratedColumn<int>(
+    'tax_cents',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _expenseDateMeta = const VerificationMeta(
     'expenseDate',
   );
@@ -947,6 +970,8 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     profileId,
     name,
     amountCents,
+    subtotalCents,
+    taxCents,
     expenseDate,
     categoryId,
     paymentMethod,
@@ -997,6 +1022,21 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
       );
     } else if (isInserting) {
       context.missing(_amountCentsMeta);
+    }
+    if (data.containsKey('subtotal_cents')) {
+      context.handle(
+        _subtotalCentsMeta,
+        subtotalCents.isAcceptableOrUnknown(
+          data['subtotal_cents']!,
+          _subtotalCentsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('tax_cents')) {
+      context.handle(
+        _taxCentsMeta,
+        taxCents.isAcceptableOrUnknown(data['tax_cents']!, _taxCentsMeta),
+      );
     }
     if (data.containsKey('expense_date')) {
       context.handle(
@@ -1081,6 +1121,14 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         DriftSqlType.int,
         data['${effectivePrefix}amount_cents'],
       )!,
+      subtotalCents: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}subtotal_cents'],
+      ),
+      taxCents: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}tax_cents'],
+      )!,
       expenseDate: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}expense_date'],
@@ -1127,6 +1175,8 @@ class Expense extends DataClass implements Insertable<Expense> {
   final String profileId;
   final String name;
   final int amountCents;
+  final int? subtotalCents;
+  final int taxCents;
   final DateTime expenseDate;
   final String categoryId;
   final String? paymentMethod;
@@ -1140,6 +1190,8 @@ class Expense extends DataClass implements Insertable<Expense> {
     required this.profileId,
     required this.name,
     required this.amountCents,
+    this.subtotalCents,
+    required this.taxCents,
     required this.expenseDate,
     required this.categoryId,
     this.paymentMethod,
@@ -1156,6 +1208,10 @@ class Expense extends DataClass implements Insertable<Expense> {
     map['profile_id'] = Variable<String>(profileId);
     map['name'] = Variable<String>(name);
     map['amount_cents'] = Variable<int>(amountCents);
+    if (!nullToAbsent || subtotalCents != null) {
+      map['subtotal_cents'] = Variable<int>(subtotalCents);
+    }
+    map['tax_cents'] = Variable<int>(taxCents);
     map['expense_date'] = Variable<DateTime>(expenseDate);
     map['category_id'] = Variable<String>(categoryId);
     if (!nullToAbsent || paymentMethod != null) {
@@ -1179,6 +1235,10 @@ class Expense extends DataClass implements Insertable<Expense> {
       profileId: Value(profileId),
       name: Value(name),
       amountCents: Value(amountCents),
+      subtotalCents: subtotalCents == null && nullToAbsent
+          ? const Value.absent()
+          : Value(subtotalCents),
+      taxCents: Value(taxCents),
       expenseDate: Value(expenseDate),
       categoryId: Value(categoryId),
       paymentMethod: paymentMethod == null && nullToAbsent
@@ -1206,6 +1266,8 @@ class Expense extends DataClass implements Insertable<Expense> {
       profileId: serializer.fromJson<String>(json['profileId']),
       name: serializer.fromJson<String>(json['name']),
       amountCents: serializer.fromJson<int>(json['amountCents']),
+      subtotalCents: serializer.fromJson<int?>(json['subtotalCents']),
+      taxCents: serializer.fromJson<int>(json['taxCents']),
       expenseDate: serializer.fromJson<DateTime>(json['expenseDate']),
       categoryId: serializer.fromJson<String>(json['categoryId']),
       paymentMethod: serializer.fromJson<String?>(json['paymentMethod']),
@@ -1224,6 +1286,8 @@ class Expense extends DataClass implements Insertable<Expense> {
       'profileId': serializer.toJson<String>(profileId),
       'name': serializer.toJson<String>(name),
       'amountCents': serializer.toJson<int>(amountCents),
+      'subtotalCents': serializer.toJson<int?>(subtotalCents),
+      'taxCents': serializer.toJson<int>(taxCents),
       'expenseDate': serializer.toJson<DateTime>(expenseDate),
       'categoryId': serializer.toJson<String>(categoryId),
       'paymentMethod': serializer.toJson<String?>(paymentMethod),
@@ -1240,6 +1304,8 @@ class Expense extends DataClass implements Insertable<Expense> {
     String? profileId,
     String? name,
     int? amountCents,
+    Value<int?> subtotalCents = const Value.absent(),
+    int? taxCents,
     DateTime? expenseDate,
     String? categoryId,
     Value<String?> paymentMethod = const Value.absent(),
@@ -1253,6 +1319,10 @@ class Expense extends DataClass implements Insertable<Expense> {
     profileId: profileId ?? this.profileId,
     name: name ?? this.name,
     amountCents: amountCents ?? this.amountCents,
+    subtotalCents: subtotalCents.present
+        ? subtotalCents.value
+        : this.subtotalCents,
+    taxCents: taxCents ?? this.taxCents,
     expenseDate: expenseDate ?? this.expenseDate,
     categoryId: categoryId ?? this.categoryId,
     paymentMethod: paymentMethod.present
@@ -1272,6 +1342,10 @@ class Expense extends DataClass implements Insertable<Expense> {
       amountCents: data.amountCents.present
           ? data.amountCents.value
           : this.amountCents,
+      subtotalCents: data.subtotalCents.present
+          ? data.subtotalCents.value
+          : this.subtotalCents,
+      taxCents: data.taxCents.present ? data.taxCents.value : this.taxCents,
       expenseDate: data.expenseDate.present
           ? data.expenseDate.value
           : this.expenseDate,
@@ -1296,6 +1370,8 @@ class Expense extends DataClass implements Insertable<Expense> {
           ..write('profileId: $profileId, ')
           ..write('name: $name, ')
           ..write('amountCents: $amountCents, ')
+          ..write('subtotalCents: $subtotalCents, ')
+          ..write('taxCents: $taxCents, ')
           ..write('expenseDate: $expenseDate, ')
           ..write('categoryId: $categoryId, ')
           ..write('paymentMethod: $paymentMethod, ')
@@ -1314,6 +1390,8 @@ class Expense extends DataClass implements Insertable<Expense> {
     profileId,
     name,
     amountCents,
+    subtotalCents,
+    taxCents,
     expenseDate,
     categoryId,
     paymentMethod,
@@ -1331,6 +1409,8 @@ class Expense extends DataClass implements Insertable<Expense> {
           other.profileId == this.profileId &&
           other.name == this.name &&
           other.amountCents == this.amountCents &&
+          other.subtotalCents == this.subtotalCents &&
+          other.taxCents == this.taxCents &&
           other.expenseDate == this.expenseDate &&
           other.categoryId == this.categoryId &&
           other.paymentMethod == this.paymentMethod &&
@@ -1346,6 +1426,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
   final Value<String> profileId;
   final Value<String> name;
   final Value<int> amountCents;
+  final Value<int?> subtotalCents;
+  final Value<int> taxCents;
   final Value<DateTime> expenseDate;
   final Value<String> categoryId;
   final Value<String?> paymentMethod;
@@ -1359,6 +1441,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.profileId = const Value.absent(),
     this.name = const Value.absent(),
     this.amountCents = const Value.absent(),
+    this.subtotalCents = const Value.absent(),
+    this.taxCents = const Value.absent(),
     this.expenseDate = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.paymentMethod = const Value.absent(),
@@ -1373,6 +1457,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     required String profileId,
     required String name,
     required int amountCents,
+    this.subtotalCents = const Value.absent(),
+    this.taxCents = const Value.absent(),
     required DateTime expenseDate,
     required String categoryId,
     this.paymentMethod = const Value.absent(),
@@ -1391,6 +1477,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Expression<String>? profileId,
     Expression<String>? name,
     Expression<int>? amountCents,
+    Expression<int>? subtotalCents,
+    Expression<int>? taxCents,
     Expression<DateTime>? expenseDate,
     Expression<String>? categoryId,
     Expression<String>? paymentMethod,
@@ -1405,6 +1493,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       if (profileId != null) 'profile_id': profileId,
       if (name != null) 'name': name,
       if (amountCents != null) 'amount_cents': amountCents,
+      if (subtotalCents != null) 'subtotal_cents': subtotalCents,
+      if (taxCents != null) 'tax_cents': taxCents,
       if (expenseDate != null) 'expense_date': expenseDate,
       if (categoryId != null) 'category_id': categoryId,
       if (paymentMethod != null) 'payment_method': paymentMethod,
@@ -1421,6 +1511,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Value<String>? profileId,
     Value<String>? name,
     Value<int>? amountCents,
+    Value<int?>? subtotalCents,
+    Value<int>? taxCents,
     Value<DateTime>? expenseDate,
     Value<String>? categoryId,
     Value<String?>? paymentMethod,
@@ -1435,6 +1527,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       profileId: profileId ?? this.profileId,
       name: name ?? this.name,
       amountCents: amountCents ?? this.amountCents,
+      subtotalCents: subtotalCents ?? this.subtotalCents,
+      taxCents: taxCents ?? this.taxCents,
       expenseDate: expenseDate ?? this.expenseDate,
       categoryId: categoryId ?? this.categoryId,
       paymentMethod: paymentMethod ?? this.paymentMethod,
@@ -1460,6 +1554,12 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     }
     if (amountCents.present) {
       map['amount_cents'] = Variable<int>(amountCents.value);
+    }
+    if (subtotalCents.present) {
+      map['subtotal_cents'] = Variable<int>(subtotalCents.value);
+    }
+    if (taxCents.present) {
+      map['tax_cents'] = Variable<int>(taxCents.value);
     }
     if (expenseDate.present) {
       map['expense_date'] = Variable<DateTime>(expenseDate.value);
@@ -1495,6 +1595,8 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
           ..write('profileId: $profileId, ')
           ..write('name: $name, ')
           ..write('amountCents: $amountCents, ')
+          ..write('subtotalCents: $subtotalCents, ')
+          ..write('taxCents: $taxCents, ')
           ..write('expenseDate: $expenseDate, ')
           ..write('categoryId: $categoryId, ')
           ..write('paymentMethod: $paymentMethod, ')
@@ -4100,6 +4202,8 @@ typedef $$ExpensesTableCreateCompanionBuilder = ExpensesCompanion Function({
   required String profileId,
   required String name,
   required int amountCents,
+  Value<int?> subtotalCents,
+  Value<int> taxCents,
   required DateTime expenseDate,
   required String categoryId,
   Value<String?> paymentMethod,
@@ -4114,6 +4218,8 @@ typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
   Value<String> profileId,
   Value<String> name,
   Value<int> amountCents,
+  Value<int?> subtotalCents,
+  Value<int> taxCents,
   Value<DateTime> expenseDate,
   Value<String> categoryId,
   Value<String?> paymentMethod,
@@ -4224,6 +4330,16 @@ class $$ExpensesTableFilterComposer
 
   ColumnFilters<int> get amountCents => $composableBuilder(
     column: $table.amountCents,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get subtotalCents => $composableBuilder(
+    column: $table.subtotalCents,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get taxCents => $composableBuilder(
+    column: $table.taxCents,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4383,6 +4499,16 @@ class $$ExpensesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get subtotalCents => $composableBuilder(
+    column: $table.subtotalCents,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get taxCents => $composableBuilder(
+    column: $table.taxCents,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get expenseDate => $composableBuilder(
     column: $table.expenseDate,
     builder: (column) => ColumnOrderings(column),
@@ -4484,6 +4610,14 @@ class $$ExpensesTableAnnotationComposer
     column: $table.amountCents,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get subtotalCents => $composableBuilder(
+    column: $table.subtotalCents,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get taxCents =>
+      $composableBuilder(column: $table.taxCents, builder: (column) => column);
 
   GeneratedColumn<DateTime> get expenseDate => $composableBuilder(
     column: $table.expenseDate,
@@ -4646,6 +4780,8 @@ class $$ExpensesTableTableManager
                 Value<String> profileId = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<int> amountCents = const Value.absent(),
+                Value<int?> subtotalCents = const Value.absent(),
+                Value<int> taxCents = const Value.absent(),
                 Value<DateTime> expenseDate = const Value.absent(),
                 Value<String> categoryId = const Value.absent(),
                 Value<String?> paymentMethod = const Value.absent(),
@@ -4659,6 +4795,8 @@ class $$ExpensesTableTableManager
                 profileId: profileId,
                 name: name,
                 amountCents: amountCents,
+                subtotalCents: subtotalCents,
+                taxCents: taxCents,
                 expenseDate: expenseDate,
                 categoryId: categoryId,
                 paymentMethod: paymentMethod,
@@ -4674,6 +4812,8 @@ class $$ExpensesTableTableManager
                 required String profileId,
                 required String name,
                 required int amountCents,
+                Value<int?> subtotalCents = const Value.absent(),
+                Value<int> taxCents = const Value.absent(),
                 required DateTime expenseDate,
                 required String categoryId,
                 Value<String?> paymentMethod = const Value.absent(),
@@ -4687,6 +4827,8 @@ class $$ExpensesTableTableManager
                 profileId: profileId,
                 name: name,
                 amountCents: amountCents,
+                subtotalCents: subtotalCents,
+                taxCents: taxCents,
                 expenseDate: expenseDate,
                 categoryId: categoryId,
                 paymentMethod: paymentMethod,

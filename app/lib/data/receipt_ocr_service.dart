@@ -12,6 +12,8 @@ class ReceiptOcrSuggestion {
   const ReceiptOcrSuggestion({
     this.merchant,
     this.amountCents,
+    this.subtotalCents,
+    this.taxCents,
     this.currency,
     this.date,
     this.confidence,
@@ -20,6 +22,8 @@ class ReceiptOcrSuggestion {
 
   final String? merchant;
   final int? amountCents;
+  final int? subtotalCents;
+  final int? taxCents;
   final String? currency;
   final DateTime? date;
   final double? confidence;
@@ -258,6 +262,11 @@ class _ReceiptParser {
     final normalizedLines = lines.map(_normalize).toList();
     final merchant = _findMerchant(lines, normalizedLines);
     final amountResult = _findTotal(lines, normalizedLines);
+    final breakdown = _findTaxBreakdown(
+      lines,
+      normalizedLines,
+      amountResult?.$1,
+    );
     final date = _findDate(rawText);
     final items = _findItems(lines, normalizedLines);
     final confidences = <double>[
@@ -268,6 +277,8 @@ class _ReceiptParser {
     return ReceiptOcrSuggestion(
       merchant: merchant,
       amountCents: amountResult?.$1,
+      subtotalCents: breakdown?.$1,
+      taxCents: breakdown?.$2,
       currency: amountResult == null ? null : 'COP',
       date: date,
       items: items,
@@ -286,7 +297,7 @@ class _ReceiptParser {
       r'\b(TOTAL|SUBTOTAL|IVA|IMPOCONSUMO|PROPINA|CAMBIO|DEVOLUCION|DESCUENTO|BASE|PAGADO|AHORRO|PUNTOS|NIT|FECHA|FACTURA|RESOLUCION|CAJERO|TARJETA|EFECTIVO)\b',
     );
     final amountPattern = RegExp(
-      r'(?<!\d)(?:\$\s*)?\d[\d., ]{1,14}\d|(?<!\d)\d{1,12}(?!\d)',
+      r'(?<!\d)(?:\$\s*)?\d[\d.,]{1,14}\d|(?<!\d)\d{1,12}(?!\d)',
     );
     for (var index = 0; index < lines.length; index++) {
       final line = lines[index];
@@ -384,27 +395,40 @@ class _ReceiptParser {
     List<String> lines,
     List<String> normalized,
   ) {
+    final amountInWords = _findAmountInWords(lines, normalized);
+    if (amountInWords != null) return (amountInWords, 0.97);
     final priorityLabels = [
+      'VALOR TOTAL A PAGAR',
+      'VALOR A PAGAR',
       'TOTAL A PAGAR',
       'TOTAL PAGADO',
       'GRAN TOTAL',
       'VALOR TOTAL',
-      'TOTAL',
       'PAGADO',
       'A PAGAR',
+      'TOTAL',
     ];
     for (final label in priorityLabels) {
       for (var i = 0; i < lines.length; i++) {
         final current = normalized[i];
         if (!current.contains(label) || current.contains('SUBTOTAL')) continue;
-        final candidates = _amountCandidates(lines[i]);
-        if (candidates.isNotEmpty) {
-          return (candidates.last, label == 'TOTAL' ? 0.72 : 0.84);
+        final nearby = <int>[];
+        for (
+          var offset = 0;
+          offset <= 10 && i + offset < lines.length;
+          offset++
+        ) {
+          nearby.addAll(_amountCandidates(lines[i + offset]));
+          if (offset > 0 &&
+              (normalized[i + offset].contains('SON:') ||
+                  normalized[i + offset].startsWith('OBS'))) {
+            break;
+          }
         }
-        if (i + 1 < lines.length) {
-          final nextCandidates = _amountCandidates(lines[i + 1]);
-          if (nextCandidates.isNotEmpty) {
-            return (nextCandidates.last, 0.68);
+        if (nearby.isNotEmpty) {
+          final highest = nearby.reduce((a, b) => a > b ? a : b);
+          if (highest >= 10000) {
+            return (highest, label == 'TOTAL' ? 0.72 : 0.84);
           }
         }
       }
@@ -413,17 +437,121 @@ class _ReceiptParser {
   }
 
   static List<int> _amountCandidates(String line) {
+    // Look-ahead lets us recover adjacent table columns such as
+    // "70,00011,176" as 70,000 and 11,176 instead of one corrupt value.
     final matches = RegExp(
-      r'(?<!\d)(?:\$\s*)?\d[\d., ]{1,14}\d|(?<!\d)\d{1,12}(?!\d)',
+      r'(?=(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d{1,12}))',
     ).allMatches(line);
     final values = <int>[];
     for (final match in matches) {
-      final cents = _parseAmount(match.group(0)!);
+      final cents = _parseAmount(match.group(1)!);
       if (cents != null && cents > 0 && cents <= 100000000000) {
         values.add(cents);
       }
     }
     return values;
+  }
+
+  static int? _findAmountInWords(List<String> lines, List<String> normalized) {
+    const values = <String, int>{
+      'CERO': 0,
+      'UN': 1,
+      'UNO': 1,
+      'UNA': 1,
+      'DOS': 2,
+      'TRES': 3,
+      'CUATRO': 4,
+      'CINCO': 5,
+      'SEIS': 6,
+      'SIETE': 7,
+      'OCHO': 8,
+      'NUEVE': 9,
+      'DIEZ': 10,
+      'ONCE': 11,
+      'DOCE': 12,
+      'TRECE': 13,
+      'CATORCE': 14,
+      'QUINCE': 15,
+      'DIECISEIS': 16,
+      'DIECISIETE': 17,
+      'DIECIOCHO': 18,
+      'DIECINUEVE': 19,
+      'VEINTE': 20,
+      'VEINTIUNO': 21,
+      'VEINTIDOS': 22,
+      'VEINTITRES': 23,
+      'VEINTICUATRO': 24,
+      'VEINTICINCO': 25,
+      'VEINTISEIS': 26,
+      'VEINTISIETE': 27,
+      'VEINTIOCHO': 28,
+      'VEINTINUEVE': 29,
+      'TREINTA': 30,
+      'CUARENTA': 40,
+      'CINCUENTA': 50,
+      'SESENTA': 60,
+      'SETENTA': 70,
+      'OCHENTA': 80,
+      'NOVENTA': 90,
+      'CIEN': 100,
+      'CIENTO': 100,
+      'DOSCIENTOS': 200,
+      'TRESCIENTOS': 300,
+      'CUATROCIENTOS': 400,
+      'QUINIENTOS': 500,
+      'SEISCIENTOS': 600,
+      'SETECIENTOS': 700,
+      'OCHOCIENTOS': 800,
+      'NOVECIENTOS': 900,
+    };
+    for (var i = 0; i < lines.length; i++) {
+      if (!normalized[i].contains('SON')) continue;
+      final words = normalized[i].split(RegExp(r'\bPESOS\b')).first;
+      var total = 0;
+      var group = 0;
+      for (final token in words.split(RegExp(r'[^A-Z]+'))) {
+        if (token == 'SON' || token.isEmpty) continue;
+        if (token == 'MIL') {
+          total += (group == 0 ? 1 : group) * 1000;
+          group = 0;
+        } else if (values.containsKey(token)) {
+          group += values[token]!;
+        }
+      }
+      total += group;
+      if (total > 0 && total <= 100000000000) return total * 100;
+    }
+    return null;
+  }
+
+  static (int, int)? _findTaxBreakdown(
+    List<String> lines,
+    List<String> normalized,
+    int? totalCents,
+  ) {
+    if (totalCents == null) return null;
+    for (var i = 0; i < normalized.length; i++) {
+      final header = normalized[i];
+      if (!header.contains('SUBTOTAL') || !header.contains('IVA')) continue;
+      final candidates = <int>[];
+      if (i > 0) candidates.addAll(_amountCandidates(lines[i - 1]));
+      if (i + 1 < lines.length)
+        candidates.addAll(_amountCandidates(lines[i + 1]));
+      int? bestSubtotal;
+      int? bestTax;
+      for (final subtotal in candidates.toSet()) {
+        final tax = totalCents - subtotal;
+        if (subtotal <= 0 || tax <= 0 || tax > totalCents ~/ 3) continue;
+        if (bestSubtotal == null || subtotal > bestSubtotal) {
+          bestSubtotal = subtotal;
+          bestTax = tax;
+        }
+      }
+      if (bestSubtotal != null && bestTax != null) {
+        return (bestSubtotal, bestTax);
+      }
+    }
+    return null;
   }
 
   static int? _parseAmount(String raw) {
@@ -450,6 +578,41 @@ class _ReceiptParser {
   }
 
   static DateTime? _findDate(String text) {
+    final lines = text
+        .split(RegExp(r'[\r\n]+'))
+        .map((line) => line.trim())
+        .toList();
+    final normalizedLines = lines.map(_normalize).toList();
+    for (var index = 0; index < normalizedLines.length; index++) {
+      if (!normalizedLines[index].contains('FECHA FACTURA') &&
+          !normalizedLines[index].contains('FECHA DE FACTURA')) {
+        continue;
+      }
+      for (
+        var offset = 0;
+        offset <= 12 && index + offset < lines.length;
+        offset++
+      ) {
+        if (offset > 0 &&
+            normalizedLines[index + offset].contains('VENCIMIENTO')) {
+          break;
+        }
+        final date = _dateInText(lines[index + offset]);
+        if (date != null) return date;
+      }
+    }
+    for (var index = 0; index < normalizedLines.length; index++) {
+      if (normalizedLines[index].contains('VENCIMIENTO') ||
+          normalizedLines[index].contains('RESOLUCION')) {
+        continue;
+      }
+      final date = _dateInText(lines[index]);
+      if (date != null) return date;
+    }
+    return null;
+  }
+
+  static DateTime? _dateInText(String text) {
     final normalized = _normalize(text);
     final patterns = [
       RegExp(r'\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b'),

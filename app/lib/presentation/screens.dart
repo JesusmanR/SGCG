@@ -31,6 +31,10 @@ int? parseMoney(String input) {
 String formatDate(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 
+String _formatMoneyInput(int cents) => (cents / 100)
+    .toStringAsFixed(cents % 100 == 0 ? 0 : 2)
+    .replaceAll('.', ',');
+
 EdgeInsets _pagePadding(BuildContext context) =>
     EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 16 : 28);
 
@@ -92,6 +96,10 @@ class DashboardScreen extends StatelessWidget {
         final total = monthExpenses.fold<int>(
           0,
           (sum, expense) => sum + expense.amountCents,
+        );
+        final taxTotal = monthExpenses.fold<int>(
+          0,
+          (sum, expense) => sum + expense.taxCents,
         );
         final monthIncomes = data.incomes
             .where(
@@ -197,6 +205,12 @@ class DashboardScreen extends StatelessWidget {
                       value: formatMoney(total),
                       icon: Icons.receipt_long_outlined,
                       tint: const Color(0xFFEAF0F6),
+                    ),
+                    _MetricCard(
+                      title: 'IVA incluido',
+                      value: formatMoney(taxTotal),
+                      icon: Icons.percent_outlined,
+                      tint: const Color(0xFFF4EEE3),
                     ),
                     _MetricCard(
                       title: 'Saldo disponible',
@@ -1283,6 +1297,8 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
   final formKey = GlobalKey<FormState>();
   final nameController = TextEditingController();
   final amountController = TextEditingController();
+  final subtotalController = TextEditingController();
+  final taxController = TextEditingController();
   final merchantController = TextEditingController();
   final noteController = TextEditingController();
   final paymentController = TextEditingController();
@@ -1319,6 +1335,12 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
       amountController.text = (expense.amountCents / 100)
           .toStringAsFixed(expense.amountCents % 100 == 0 ? 0 : 2)
           .replaceAll('.', ',');
+      if (expense.subtotalCents != null) {
+        subtotalController.text = _formatMoneyInput(expense.subtotalCents!);
+      }
+      if (expense.taxCents > 0) {
+        taxController.text = _formatMoneyInput(expense.taxCents);
+      }
       merchantController.text = expense.merchant ?? '';
       noteController.text = expense.notes ?? '';
       paymentController.text = expense.paymentMethod ?? '';
@@ -1337,6 +1359,8 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
   void dispose() {
     nameController.dispose();
     amountController.dispose();
+    subtotalController.dispose();
+    taxController.dispose();
     merchantController.dispose();
     noteController.dispose();
     paymentController.dispose();
@@ -1355,6 +1379,8 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
     final values = {
       'name': nameController.text,
       'amountCents': amount,
+      'subtotalCents': parseMoney(subtotalController.text),
+      'taxCents': parseMoney(taxController.text) ?? 0,
       'expenseDate': DateTime(
         expenseDate.year,
         expenseDate.month,
@@ -1378,6 +1404,8 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
         profileId: widget.profile.id,
         name: values['name'] as String,
         amountCents: values['amountCents'] as int,
+        subtotalCents: values['subtotalCents'] as int?,
+        taxCents: values['taxCents'] as int,
         expenseDate: values['expenseDate'] as DateTime,
         categoryId: values['categoryId'] as String,
         paymentMethod: values['paymentMethod'] as String?,
@@ -1390,6 +1418,8 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
         id: existing.id,
         name: values['name'] as String,
         amountCents: values['amountCents'] as int,
+        subtotalCents: values['subtotalCents'] as int?,
+        taxCents: values['taxCents'] as int,
         expenseDate: values['expenseDate'] as DateTime,
         categoryId: values['categoryId'] as String,
         paymentMethod: values['paymentMethod'] as String?,
@@ -1493,6 +1523,12 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
             .toStringAsFixed(amount % 100 == 0 ? 0 : 2)
             .replaceAll('.', ',');
       }
+      if (suggestion.subtotalCents != null && isCop) {
+        subtotalController.text = _formatMoneyInput(suggestion.subtotalCents!);
+      }
+      if (suggestion.taxCents != null && isCop) {
+        taxController.text = _formatMoneyInput(suggestion.taxCents!);
+      }
       if (suggestion.date != null) {
         expenseDate = DateTime(
           suggestion.date!.year,
@@ -1567,6 +1603,36 @@ class _ExpenseFormDialogState extends State<ExpenseFormDialog> {
                     validator: (value) => parseMoney(value ?? '') == null
                         ? 'Escribe un valor mayor que cero.'
                         : null,
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: subtotalController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Subtotal (opcional)',
+                            prefixText: 'COP  ',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          controller: taxController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'IVA incluido',
+                            prefixText: 'COP  ',
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   FutureBuilder<List<ExpenseCategory>>(

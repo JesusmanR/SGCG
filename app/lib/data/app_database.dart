@@ -38,6 +38,8 @@ class Expenses extends Table {
   TextColumn get profileId => text().references(Profiles, #id)();
   TextColumn get name => text().withLength(min: 1, max: 100)();
   IntColumn get amountCents => integer()();
+  IntColumn get subtotalCents => integer().nullable()();
+  IntColumn get taxCents => integer().withDefault(const Constant(0))();
   DateTimeColumn get expenseDate => dateTime()();
   TextColumn get categoryId => text().references(ExpenseCategories, #id)();
   TextColumn get paymentMethod => text().nullable()();
@@ -121,7 +123,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'control_gastos'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -130,6 +132,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 2) await m.createTable(expenseAttachments);
       if (from < 3) await m.createTable(incomes);
       if (from < 4) await m.createTable(expenseItems);
+      if (from < 5) {
+        await m.addColumn(expenses, expenses.subtotalCents);
+        await m.addColumn(expenses, expenses.taxCents);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -241,6 +247,8 @@ class AppDatabase extends _$AppDatabase {
     required String profileId,
     required String name,
     required int amountCents,
+    int? subtotalCents,
+    int taxCents = 0,
     required DateTime expenseDate,
     required String categoryId,
     String? paymentMethod,
@@ -252,6 +260,8 @@ class AppDatabase extends _$AppDatabase {
         profileId: profileId,
         name: name.trim(),
         amountCents: amountCents,
+        subtotalCents: Value(subtotalCents),
+        taxCents: Value(taxCents),
         expenseDate: expenseDate,
         categoryId: categoryId,
         paymentMethod: Value(paymentMethod),
@@ -266,6 +276,8 @@ class AppDatabase extends _$AppDatabase {
     required int id,
     required String name,
     required int amountCents,
+    int? subtotalCents,
+    int taxCents = 0,
     required DateTime expenseDate,
     required String categoryId,
     String? paymentMethod,
@@ -276,6 +288,8 @@ class AppDatabase extends _$AppDatabase {
       ExpensesCompanion(
         name: Value(name.trim()),
         amountCents: Value(amountCents),
+        subtotalCents: Value(subtotalCents),
+        taxCents: Value(taxCents),
         expenseDate: Value(expenseDate),
         categoryId: Value(categoryId),
         paymentMethod: Value(paymentMethod),
@@ -320,9 +334,9 @@ class AppDatabase extends _$AppDatabase {
     List<ExpenseItemDraft> items,
   ) async {
     await transaction(() async {
-      await (delete(expenseItems)
-            ..where((item) => item.expenseId.equals(expenseId)))
-          .go();
+      await (delete(
+        expenseItems,
+      )..where((item) => item.expenseId.equals(expenseId))).go();
       if (items.isEmpty) return;
       await batch((batch) {
         batch.insertAll(
@@ -493,9 +507,16 @@ class AppDatabase extends _$AppDatabase {
     final restoredCategories = rows('categories')
         .map(ExpenseCategory.fromJson)
         .toList();
-    final restoredExpenses = rows('expenses').map(Expense.fromJson).toList();
+    final restoredExpenses = rows('expenses').map((row) {
+      // Backups created before schema v5 do not have the tax breakdown fields.
+      row.putIfAbsent('subtotalCents', () => null);
+      row.putIfAbsent('taxCents', () => 0);
+      return Expense.fromJson(row);
+    }).toList();
     final restoredItems = (tables['expenseItems'] as List? ?? const [])
-        .map((row) => ExpenseItem.fromJson(Map<String, dynamic>.from(row as Map)))
+        .map(
+          (row) => ExpenseItem.fromJson(Map<String, dynamic>.from(row as Map)),
+        )
         .toList();
     final restoredIncomes = rows('incomes').map(IncomeRecord.fromJson).toList();
     final restoredAttachments = rows('attachments')
